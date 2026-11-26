@@ -1,4 +1,4 @@
-# OCS-API v1 – Phase 2
+# OCS-API v1 – Phase 3
 
 Basis: `/ocs/v2.php/apps/songbook/api/v1/`. Alle Endpunkte erfordern Nextcloud-Authentifizierung. Browser verwenden `@nextcloud/axios` für den Request-Token und `@nextcloud/router` für das Installations-Unterverzeichnis. `NoAdminRequired` erlaubt gewöhnliche Benutzer; kein API-Endpunkt deaktiviert CSRF. Nur die navigierbare HTML-Seite trägt `NoCSRFRequired`.
 
@@ -11,11 +11,14 @@ JSON über `Accept: application/json` oder `format=json` anfordern. Antworten st
 | GET `libraries` | – | `{libraries: [...]}` mit zugänglichen Bibliotheken |
 | POST `libraries` | JSON `{name, folderId}` | `{library}`; derselbe Ordner liefert dieselbe Bibliothek |
 | GET `songs` | Query `libraryId`, optional `search`, `sort` | `{songs: [...], warnings: [...]}` |
-| GET `songs/{id}` | interne Song-ID | `{song}` einschließlich `content` |
+| GET `songs/{id}` | interne Song-ID | `{song}` einschließlich `content`, `revision` und `canEdit` |
+| POST `songs` | JSON `{libraryId, filename, content}` | `{song}`; neue Datei ohne Überschreiben |
+| PUT `songs/{id}` | JSON `{content, revision}` | `{song}` nach erfolgreicher Speicherung |
+| GET `songs/{id}/export` | interne Song-ID | `{song}` mit exaktem UTF-8-Original in `content` |
 | POST `songs/import` | JSON `{libraryId, filename, content}` | `{song}` einschließlich des gespeicherten Originals |
 | POST `libraries/{id}/sync` | Bibliotheks-ID | `{songs: [...], warnings: [...]}` ohne Suchfilter |
 
-Bibliothek: `{id, name, folderId, canImport}`. Song: `{id, fileId, filename, title, artist, key, version}`. IDs werden als JSON-Zahlen übertragen. `id` ist die interne Song-ID, `fileId` die Nextcloud-Datei-ID. `version` ist derzeit ein Speicher-ETag für den Index, noch kein verlässlicher Token für die spätere Editor-Konfliktprüfung.
+Bibliothek: `{id, name, folderId, canImport}`. Song: `{id, fileId, filename, title, artist, key, version}`. IDs werden als JSON-Zahlen übertragen. `id` ist die interne Song-ID, `fileId` die Nextcloud-Datei-ID. `version` ist ein Speicher-ETag für den Index. Detail-, Erstellungs-, Speicher- und Exportantworten enthalten zusätzlich `content`, `revision` (SHA-256 der Originalbytes, 64 kleine Hexzeichen) und `canEdit`. Für PUT ausschließlich die beim Öffnen gelieferte `revision` verwenden; das ETag ist kein Konflikttoken.
 
 Beispiel eines Imports (nur selbst erstellter Beispieltext):
 
@@ -23,7 +26,7 @@ Beispiel eines Imports (nur selbst erstellter Beispieltext):
 {"libraryId": 1, "filename": "Probe.cho", "content": "{title: Probe}\r\n{key: D}\r\n[D]Unser Test.\r\n"}
 ```
 
-Der Originaltext wird unverändert geschrieben; UTF-8-BOM, Zeilenenden und unbekannte Direktiven bleiben erhalten. Keine Überschreibfunktion. Nach einem unterbrochenen Import zuerst aktualisieren: Die Datei kann bereits gespeichert sein, obwohl die Antwort den Browser nicht erreicht hat.
+Der Originaltext wird unverändert geschrieben; UTF-8-BOM, Zeilenenden und unbekannte Direktiven bleiben erhalten. Import und Neuerstellung überschreiben keine vorhandenen Dateien. Nach einem unterbrochenen Import zuerst aktualisieren: Die Datei kann bereits gespeichert sein, obwohl die Antwort den Browser nicht erreicht hat.
 
 ## Regeln und Fehler
 
@@ -38,11 +41,15 @@ Suche: maximal 200 Zeichen; Teilstring in Titel, Interpret, Tonart oder Dateinam
 | 400 | Ungültige IDs, Felder, Namen oder Sortierung |
 | 401 / 403 | Fehlende Anmeldung oder fehlende Berechtigung |
 | 404 | Datei/Bibliothek fehlt oder ist aus dieser Benutzersicht nicht erreichbar |
-| 409 | Namenskollision oder temporäre Dateisperre |
+| 409 | Namenskollision, abweichende Revision/Datei-ID oder temporäre Dateisperre |
 | 412 | Nextcloud lehnt fehlenden/ungültigen CSRF-Token ab |
 | 413 | Datei- oder Verzeichnislimit überschritten |
 | 422 | Leerer oder ungültiger ChordPro-Text |
 | 503 | Speicher oder Index momentan nicht verfügbar |
 | 507 | Speicherplatz reicht nicht aus / Schreiben nicht vollständig möglich |
 
-Es gibt noch keine Endpunkte für Bearbeiten, Löschen, Export oder Setlisten. Offizielle Grundlagen: [OCS-Routing](https://docs.nextcloud.com/server/stable/developer_manual/basics/routing.html#ocs-routes), [Controller-Sicherheit](https://docs.nextcloud.com/server/stable/developer_manual/basics/controllers.html), [Dateisystem](https://docs.nextcloud.com/server/stable/developer_manual/basics/storage/filesystem.html).
+PUT erfordert Lese- und Aktualisierungsrechte an der bestehenden Datei. Anlegerechte allein reichen nicht aus; umgekehrt erfordert Bearbeiten keine Anlegerechte. Der Server vergleicht die Revision innerhalb desselben exklusiv gesperrten Streams, in den er anschließend schreibt. Bei HTTP 409 bleiben Serverdatei und lokaler Entwurf erhalten. Nach unklarer Netzwerkantwort zuerst den aktuellen Stand laden/abgleichen, bevor erneut gespeichert wird.
+
+Export liefert einen regulären OCS-JSON-Umschlag. Der Browser erstellt daraus eine UTF-8-Datei mit Originalnamen; dies ist kein PDF-Export. Unbekannte Direktiven, BOM und Zeilenenden werden nicht durch den Parser neu erzeugt. Grenzen der Bearbeitung und unterstützte Speicher: [PHASE3.md](PHASE3.md).
+
+Es gibt noch keine Endpunkte für Löschen oder Setlisten. Offizielle Grundlagen: [OCS-Routing](https://docs.nextcloud.com/server/stable/developer_manual/basics/routing.html#ocs-routes), [Controller-Sicherheit](https://docs.nextcloud.com/server/stable/developer_manual/basics/controllers.html), [Dateisystem](https://docs.nextcloud.com/server/stable/developer_manual/basics/storage/filesystem.html).

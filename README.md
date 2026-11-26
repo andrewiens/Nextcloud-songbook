@@ -1,8 +1,8 @@
 # Songbook
 
-Native Nextcloud-App zur gemeinsamen Liedverwaltung einer Band. **Phase 2** verbindet einen ausdrücklich ausgewählten Nextcloud-Ordner mit der gemeinsamen Bibliothek. ChordPro-Dateien lassen sich importieren, nach Titel, Interpret oder Tonart suchen und sortieren sowie als Originalquelltext öffnen. Die tatsächlichen Nextcloud-Freigaberechte gelten bei jeder Anfrage. Editor und formatierte Akkorddarstellung folgen in Phase 3, Setlisten in Phase 4.
+Native Nextcloud-App zur gemeinsamen Liedverwaltung einer Band. **Phase 3** ergänzt den ChordPro-Editor mit Live-Vorschau, präzise am Text verankerten Akkorden, Erstellen, Speichern, Originalexport und Konflikterkennung. Die Bibliothek verwendet einen ausdrücklich ausgewählten Nextcloud-Ordner und dessen tatsächliche Freigaberechte. Setlisten folgen in Phase 4.
 
-Zum Einstieg: [Bibliothek einrichten](docs/PHASE2.md). Den Code erklärt [CODE_WALKTHROUGH.md](docs/CODE_WALKTHROUGH.md) Schritt für Schritt.
+Zum Einstieg: [Bibliothek einrichten](docs/PHASE2.md) und [Lieder bearbeiten](docs/PHASE3.md). Den Code erklärt [CODE_WALKTHROUGH.md](docs/CODE_WALKTHROUGH.md) Schritt für Schritt.
 
 Das Entwicklungsziel ist **Nextcloud 35**. Die Versionsgrenze in `appinfo/info.xml` begrenzt die lokale Installation auf diese Hauptversion; sie ersetzt keine Freigabe für den Produktivbetrieb. Tatsächlich ausgeführte Prüfungen und verbleibende Einschränkungen stehen in [docs/VALIDATION.md](docs/VALIDATION.md).
 
@@ -56,7 +56,7 @@ Die Umgebung verwendet ein eigenes Compose-Projekt `songbook-dev`, ein eigenes D
 
 Die Compose-Datei bindet diesen Quellordner nach `/var/www/html/custom_apps/songbook` ein. Änderungen an PHP werden direkt verwendet; nach Frontend-Änderungen erneut `npm run build` ausführen. Für fortlaufendes Bauen kann der Build mit `npm run build -- --watch` laufen. Ein separater Frontend-Server ist nicht erforderlich. Debug bleibt deaktiviert, damit Nextcloud versionierte Asset-URLs ausliefert. Bei wiederholten Builds mit derselben App-Version den Browsercache beim Neuladen umgehen oder in den Browser-Entwicklerwerkzeugen deaktivieren.
 
-Beim Upgrade einer bestehenden Phase-1-Installation nach dem Build `docker compose exec --user www-data nextcloud php occ upgrade` ausführen. Die vorhandene `.env` nicht ersetzen. Anmeldename und lokales Initialpasswort stehen dort unter `NEXTCLOUD_ADMIN_USER` und `NEXTCLOUD_ADMIN_PASSWORD`.
+Beim Upgrade einer bestehenden Installation nach dem Build `docker compose exec --user www-data nextcloud php occ upgrade` ausführen. Die vorhandene `.env` nicht ersetzen. Anmeldename und lokales Initialpasswort stehen dort unter `NEXTCLOUD_ADMIN_USER` und `NEXTCLOUD_ADMIN_PASSWORD`.
 
 Stoppen ohne Datenverlust:
 
@@ -85,7 +85,7 @@ python3 tests/integration/test_http.py
 python3 tests/integration/test_library.py
 ```
 
-Die Tests verwenden die Zugangsdaten aus `.env` und entfernen ihre temporären Konten anschließend. Die erste Suite prüft Anmeldung, Assets und CSRF-Schutz. Die Bibliothekssuite verwendet vier Konten und echte Ordnerfreigaben für Import, parallele Zugriffe, Leserechte, entzogene Freigaben und externe Dateiänderungen. Sie sind ausschließlich für die lokale Testinstanz bestimmt. Nicht mehr erreichbare Test-Metadaten können im wiederherstellbaren Index verbleiben; Dateien und Konten werden entfernt. Details: [docs/VALIDATION.md](docs/VALIDATION.md).
+Die Tests verwenden die Zugangsdaten aus `.env` und entfernen ihre temporären Konten anschließend. Die erste Suite prüft Anmeldung, Assets und CSRF-Schutz. Die Bibliothekssuite verwendet vier Konten und echte Ordnerfreigaben für Import, Erstellen, Bearbeiten, Export, parallele Zugriffe, Leserechte, entzogene Freigaben und externe Dateiänderungen. Sie sind ausschließlich für die lokale Testinstanz bestimmt. Nicht mehr erreichbare Test-Metadaten können im wiederherstellbaren Index verbleiben; Dateien und Konten werden entfernt. Details: [docs/VALIDATION.md](docs/VALIDATION.md).
 
 Mit lokal installiertem Node 24, PHP 8.3–8.5 und Composer 2 können dieselben `npm`- und `composer`-Befehle ohne Docker-Präfix ausgeführt werden. Die PHP-Versionen entsprechen den geprüften offiziellen [Nextcloud-35-Systemanforderungen](https://docs.nextcloud.com/server/stable/admin_manual/installation/system_requirements.html).
 
@@ -100,7 +100,7 @@ Der Schema-Download erfordert Internetzugriff. Das Skript akzeptiert eine lokal 
 
 ## API und Aufbau
 
-Die API verwendet Nextcloud-Authentifizierung, OCS-Controller und serverseitigen CSRF-Schutz. Sie bietet Bibliothekskonfiguration, Ordnerauswahl, Import, Liedliste und Quelltextzugriff. Details: [docs/API.md](docs/API.md).
+Die API verwendet Nextcloud-Authentifizierung, OCS-Controller und serverseitigen CSRF-Schutz. Sie bietet Bibliothekskonfiguration, Ordnerauswahl, Import, Liedliste, Erstellen, konfliktgeprüftes Speichern und Originalexport. Details: [docs/API.md](docs/API.md).
 
 ```text
 songbook/
@@ -108,7 +108,7 @@ songbook/
 ├── lib/
 │   ├── AppInfo/          Nextcloud-Bootstrapping
 │   ├── Controller/       HTML-Seite und OCS-API
-│   ├── Service/          Rechte, ChordPro, Bibliotheken und Import
+│   ├── Service/          Rechte, ChordPro, Bibliotheken, Import und Speichern
 │   ├── Db/               Metadatenindex
 │   ├── Migration/        Tabellenschema
 │   └── Listener/         Dateisystemereignisse
@@ -145,6 +145,6 @@ Der App-Store-Zugriff bei Wolkensicher ist **keine** Zusage, dass dort dieses lo
 
 ## Nächster Schritt
 
-Phase 3 ergänzt den ChordPro-Parser, Akkorde über dem Text, den Editor mit Live-Vorschau, Speichern mit Konfliktprüfung und Originalexport. Architektur und Grenzen von Phase 2: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Phase 4 ergänzt gemeinsame Setlisten mit Liedreferenzen, Reihenfolge und Notizen pro Position. Architektur und Grenzen: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Die AGPL-Lizenz betrifft den App-Quellcode. Private Lieddateien, Setlisten und Nextcloud-Daten gehören nicht in dieses Repository.

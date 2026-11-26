@@ -1,63 +1,62 @@
-# Prüfbericht – Phase 2
+# Prüfbericht – Phase 3
 
-Stand: **19.11.2026**, lokale Songbook-Version **0.2.0-dev**. Die Songbibliothek ist implementiert und in Nextcloud 35 getestet. Das ist eine Entwicklungsstufe, keine Produktions- oder Store-Freigabe. Der [Phase-1-Bericht](VALIDATION_PHASE1.md) bleibt als Historie erhalten.
+Stand: **26.11.2026**, Songbook **0.3.0-dev3**. Parser, Liedblatt, Editor, Erstellen, Speichern, Export und Konfliktprüfung sind lokal implementiert und geprüft. Dies ist eine Entwicklungsstufe; Setlisten, Auftrittsmodus und Store-Veröffentlichung folgen später. Frühere Berichte: [Phase 1](VALIDATION_PHASE1.md), [Phase 2](VALIDATION_PHASE2.md).
 
 ## Umgebung
 
-Nextcloud 35.0.2 (intern 35.0.2.2), PHP 8.5.12, SQLite im isolierten Compose-Projekt `songbook-dev` auf `127.0.0.1:8081`. Node 24.22.3, npm 11.19.1, Vue 3.5.45, Nextcloud Vue 9.14.1, Vite 7.3.8, Vitest 4.1.12, PHPUnit 11.5.58. npm-/Composer-Lockdateien bleiben unverändert. Die Produktionsinstanz bei Wolkensicher und Port 8080 wurden nicht verändert.
+Nextcloud 35.0.2, PHP 8.5.12 und SQLite im Compose-Projekt `songbook-dev` auf Port 8081. Node 24, Vue 3.5.45, Nextcloud Vue 9.14.1, Vite 7.3.8, Vitest 4.1.12, PHPUnit 11.5.58. Keine neuen Laufzeitabhängigkeiten. Die Produktionsinstanz bei Wolkensicher wurde nicht verändert.
 
 ## Ausgeführte Prüfungen
 
 | Prüfung | Ergebnis |
 | --- | --- |
-| Frontend-Tests | **39 bestanden**, sechs Testdateien |
-| PHP-Tests | **34 bestanden**, 113 Assertions |
-| HTTP-Grundtests | **6 bestanden** gegen echte Nextcloud |
-| Bibliotheks-Integrationstests | **12 bestanden** mit vier Konten und echten Freigaben |
-| `npm run lint -- --max-warnings=0` | Erfolgreich |
-| `npm run typecheck` | Erfolgreich |
-| `npm run build` | Erfolgreich, JavaScript/CSS und Lizenztexte erzeugt |
-| `composer lint` | Alle PHP-Dateien syntaktisch gültig |
-| `composer validate --strict` | Erfolgreich |
-| Offizielles `info.xsd` | Metadaten gültig |
+| Frontend-Tests | **53 bestanden**, acht Testdateien |
+| PHP-Tests | **42 bestanden**, 148 Assertions |
+| HTTP-Grundtests | **6 bestanden**, einschließlich CSRF für POST/PUT |
+| Bibliotheks-/Editor-Integration | **18 bestanden**, vier echte Konten mit Freigaben |
+| Ergänzte native Versionsprüfung | Originalbytes nach Bearbeitung durch Freigabe-Benutzer über Versions-WebDAV wiedergefunden; betroffener Integrationstest erneut bestanden |
+| ESLint, keine Warnungen erlaubt | Erfolgreich |
+| TypeScript-Prüfung | Erfolgreich |
+| Produktionsbuild | Erfolgreich; JavaScript, CSS und Lizenztexte erzeugt |
+| PHP-Syntaxprüfung | Erfolgreich |
+| Composer-Konfiguration und Audit | Gültig; keine gemeldeten Sicherheitslücken |
+| Offizielles App-Metadatenschema | `info.xml` gültig |
+| npm-Audit mit Schwelle `high` | Exit 0; **16 moderate**, keine hohen/kritischen Befunde |
 | `git diff --check` | Erfolgreich |
-| `npm audit --audit-level=high` | Erfolgreicher Exit; **16 moderate**, keine hohen/kritischen Befunde |
 
-Damit bestehen **91 automatisierte Tests**. Die Tests prüfen unter anderem:
+Damit bestehen **119 unterschiedliche automatisierte Tests**. Prüfschwerpunkte:
 
-- Dieselbe Bibliothek und dieselben Song-Referenzen für Besitzer, Bearbeiter und Leser; kein Zugriff für Außenstehende.
-- Lesefreigaben verweigern Import und Konfiguration; entzogene Freigaben sperren bekannte IDs.
-- Originalbytes einschließlich BOM, CRLF, Unicode und unbekannter Direktiven bleiben erhalten.
-- Doppelte und gleichzeitige Importe überschreiben keine vorhandene Datei.
-- Änderungen über WebDAV, Umbenennen, Löschen und Verschieben aus der Bibliothek werden korrekt berücksichtigt.
-- Ungültige Dateinamen, Kodierung, Größe und API-Parameter werden abgewiesen.
-- Session-Anfragen ohne CSRF-Token werden auch an den neuen schreibenden Endpunkten mit HTTP 412 abgewiesen.
-- Vue verwirft veraltete Antworten, entfernt Inhalte bei Zugriffsfehlern und zeigt HTML im Liedtext ausschließlich als Text.
+- Akkorde an exakten Textoffsets, auch mitten im Wort, mit Umlauten, Slash-Akkorden, führenden/mehrfachen Leerzeichen und Rhythmuszeichen.
+- Unbekannte Direktiven, BOM und CRLF bleiben im Original erhalten; HTML wird nicht ausgeführt.
+- Zwei gleichzeitige Speicheranfragen mit derselben Revision erzeugen genau einen Gewinner. Externe WebDAV-Änderungen werden nicht von veralteten Entwürfen überschrieben.
+- Leser/Außenstehende können nicht schreiben. UPDATE-Rechte ohne CREATE-Rechte erlauben das Bearbeiten, aber keine Neuerstellung.
+- Kürzere neue Inhalte hinterlassen keine alten Dateireste. Alte Revisionen, ersetzte Datei-IDs, fehlender Platz und deaktivierte Dateisperrung werden abgewiesen.
+- Ein simulierter Storage-Fehler nach einem partiellen Schreibvorgang stellt die Originalbytes wieder her.
+- Speicherfehler und Rechteentzug erhalten den lokalen Entwurf. Navigation fragt nach; eine verzögert gestartete Suche kann einen neuen Entwurf nicht schließen.
 
-Testkonten und ihre Dateien wurden nach jedem Lauf entfernt. Der temporäre Browser-Testordner wurde ebenfalls nach Prüfung seines Inhalts entfernt. Nicht mehr erreichbare Metadatenzeilen können im erneuerbaren Index verbleiben; das gibt keinen Zugriff auf entfernte Dateien.
+Die HTTP-Grundtests wurden am 21./22.11., die abschließenden Frontend-, PHP- und Editor-Tests am 26.11. ausgeführt. GitHub Actions prüft zusätzlich PHP 8.3/8.4/8.5 sowie eine frische Nextcloud-Installation; das Ergebnis ist beim jeweiligen Commit im Repository einsehbar.
 
 ## Browserprüfung
 
-Im In-App-Browser geprüft: Ordnerauswahl und Verbindung, Import über den echten Dateidialog, anschließendes Öffnen des Originals, Suche mit und ohne Treffer, Sortierung und erneutes Verbinden desselben Ordners. Keine JavaScript-Fehler in der abgefragten Browserkonsole. Desktop 1280 × 800 und Tablet 768 × 1024; auf dem Tablet kein horizontaler Dokumentüberlauf.
+Im In-App-Browser: neues Testlied erstellen, Live-Vorschau, Speichern, Originalexport, Download eines Konfliktentwurfs, aktueller Serverstand nach Konflikt, erneutes Speichern und Schutzdialog bei Navigation/Bibliothekswechsel. Downloadbytes wurden mit dem jeweiligen Quelltext verglichen. Die abgefragte Konsole enthielt keine JavaScript-Fehler.
 
-Nachweise: [Desktop](screenshots/phase2-desktop.jpg), [Tablet](screenshots/phase2-tablet.jpg). Die Bilder zeigen einen selbst erstellten temporären Funktionstest, keine Banddaten. Es wurden keine physischen iPads oder Android-Geräte getestet.
+Desktop-Editor bei 1440 × 1100: 11 Akkordanker des synthetischen Testtexts, maximale horizontale Abweichung zum zugehörigen Textanker **0 px**, lange Testzeile auf drei Anzeigezeilen. Tablet-Liedblatt bei 768 × 1024: ebenfalls **0 px**, dieselbe Zeile auf zwei Anzeigezeilen, kein horizontaler Dokumentüberlauf. Die zwei bereitgestellten Dateien wurden zusätzlich gelesen und visuell geprüft: 56 bzw. 63 Akkordanker, jeweils 0 px Abweichung in den geprüften Ansichten.
 
-## Behobene Fehler
+Nachweise: [Desktop-Editor](screenshots/phase3-editor-desktop.jpg), [Tablet-Liedblatt](screenshots/phase3-sheet-tablet.jpg). Die veröffentlichten Screenshots und Testfälle enthalten ausschließlich synthetischen Text. Keine physischen iPads oder Android-Geräte getestet.
 
-- Die fehlenden Bibliotheksrouten und Dateisystem-Listener wurden eingebunden.
-- Der erste GitHub-Lauf lieferte direkt nach der CLI-Aktivierung zunächst HTTP 404 für OCS-Routen; spätere Session-Aufrufe funktionierten. In einer zusätzlichen frischen lokalen Instanz scheiterte zunächst die Kontenanlage im Nextcloud-Kern. Nach Neustart bestanden alle sechs HTTP-Tests. CI startet daher die Webprozesse nach Installation und Aktivierung neu und wartet auf deren Bereitschaft. Die eigentliche Ursache im Nextcloud-/PHP-Startzustand ist nicht abschließend isoliert; keine Test-Erwartung wurde dafür abgeschwächt.
-- Die ursprüngliche exklusive Ordnersperre blockierte auch `Folder::newFile()`. Der Import nutzt nun die öffentliche Storage-API zur exklusiven Neuerstellung, aktualisiert den Dateicache und veröffentlicht Node-Ereignisse. Details und Grenzen stehen in [ARCHITECTURE.md](ARCHITECTURE.md).
-- Ein Speicher-ETag änderte sich bei einer raschen externen Änderung nicht. Die Prüfung bestätigt deshalb tatsächlichen Inhalt und aktualisierte Metadaten; ETags allein werden nicht als spätere Editor-Konfliktprüfung zugesichert.
-- Der vorgeschlagene Bibliotheksname folgt dem ausgewählten Ordner, ohne einen eigenen Namen zu überschreiben. Das persönliche Wurzelverzeichnis bleibt nicht verbindbar.
-- Leere Importe sowie unsichere Namen werden in Browser und Backend konsistent abgewiesen.
-- Debug wurde lokal deaktiviert, damit Nextcloud wieder versionierte Asset-URLs ausliefert. Debug allein verhindert veraltete Browserassets nicht. Ein PHP-Prozessabsturz nach der früheren Docker-Pause trat nach Containerneustart in den Integrationstests nicht erneut auf.
+## Daten und Bereinigung
 
-## Grenzen vor einem Release
+Der ausdrücklich gewünschte Ordner „Lieder“ ist in der lokalen App verbunden. Schreibtests nutzten ausschließlich temporäre Konten oder eine eigene Testbibliothek. Die vorhandenen Banddateien wurden nicht als Schreibtest verwendet oder zurückgesetzt. Eine Bestandsdatei weicht beim abschließenden Prüfsummenvergleich um ein Byte vom ersten Lesestand ab (Dateizeit 21.11.); diese zwischenzeitliche Änderung wurde belassen. Deshalb wird keine unveränderte Prüfsumme für beide Bestandsdateien behauptet.
 
-Editor, Akkorddarstellung, Speichern mit Konfliktprüfung, Export, Setlisten und Auftrittsmodus gehören zu späteren Phasen. Phase 2 zeigt Originalquelltext und erfasst nur direkte Ordnerkinder (256 KiB je Lied, 1.000 Einträge je Ordner).
+Temporäre Konten und ihre Dateien, der Browser-Testordner sowie die zusätzliche wegwerfbare CI-Prüfinstanz wurden entfernt. Nicht mehr erreichbare Testmetadaten können im erneuerbaren Index verbleiben. Die eigentliche Entwicklungsinstanz bleibt erhalten.
 
-MariaDB/PostgreSQL, PHP 8.3/8.4, Gruppenordner-ACLs, externe Speicher, Verschlüsselung und Erweiterungen mit eigenen Datei-Hooks benötigen gesonderte Integrationsprüfungen. Der Create-only-Import benötigt Unterstützung für `fopen`-Modus `x`; ohne diese Unterstützung erfolgt kein unsicherer Rückfall auf Überschreiben. Der Storage-Pfad hat nicht dieselben Vorab-Hooks wie jede Node-API-Operation.
+## Behobene Probleme und Grenzen
 
-Die PHP-Versionen 8.3/8.4/8.5 sind in GitHub Actions vorgesehen. Der lokale Prüfbericht ersetzt kein Ergebnis dieser CI-Läufe. App-ID-Registrierung, Signierung und Store-Veröffentlichung stehen aus. Das lokale Archiv ist ein unsigniertes Entwicklungsartefakt.
+- Der anfängliche native Bestätigungsdialog erwies sich im Browser-Test als unzuverlässig. Ein sichtbarer Nextcloud-Dialog schützt jetzt das Verlassen des Editors; Abbrechen und Verwerfen wurden geprüft.
+- Änderungen am Frontend erhielten eine neue App-Entwicklungsversion, damit Nextcloud einen neuen Asset-Cache-Schlüssel ausliefert.
+- Der Versionsvergleich verwendet einen Inhaltshash unter nativer Dateisperre. Ein ETag allein wäre bei raschen Änderungen nicht ausreichend.
+- Der lokale Nextcloud-Upgrade meldet weiterhin zwei fehlende Core-Indizes (`oc_job_classes_registry`, `oc_federated_invites`), keine fehlenden Songbook-Indizes. Die Funktionstests sind bestanden; diese Core-Meldung bleibt gesondert zu prüfen.
 
-Der npm-Audit ist damit nicht vollständig grün. Die moderaten Befunde betreffen vor allem `glob`/`minimatch` und abhängige Nextcloud-/Entwicklungswerkzeuge. Ein erzwungenes Downgrade der Nextcloud-Komponenten wurde nicht vorgenommen. Vor dem Produktionsrelease erneut bewerten.
+Externe Speicher, Verschlüsselung, Gruppenordner-ACLs, zusätzliche Storage-Wrapper und MariaDB/PostgreSQL benötigen eigene Integrationstests. Der Schreibpfad ist keine gegen Prozess-/Systemausfall atomare Transaktion. Bei anhaltendem Speicherfehler kann auch der Wiederherstellungsversuch scheitern. Entwürfe werden nicht dauerhaft im Browser gespeichert; erzwungenes Schließen kann sie verlieren. Gemischte Zeilenenden werden nach einer Textänderung auf die zuerst erkannte Art vereinheitlicht. Die vollständige ChordPro-Spezifikation, PDF-Export und Offline-Modus sind nicht implementiert.
+
+Die 16 moderaten npm-Befunde betreffen transitive Werkzeuge/Nextcloud-Abhängigkeiten. Ein erzwungenes Downgrade wurde nicht vorgenommen. Vor einem Produktionsrelease neu bewerten. App-ID-Registrierung, Signierung und Store-Freigabe stehen weiterhin aus.
