@@ -4,6 +4,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import App from '../../src/App.vue'
 import { getAppStatus, type AppStatus } from '../../src/services/api'
 import { listLibraries } from '../../src/services/libraryApi'
+import { unsavedChanges, resolveLeave } from '../../src/state/editor'
 
 vi.mock('../../src/services/api', () => ({ getAppStatus: vi.fn() }))
 vi.mock('../../src/services/libraryApi', () => ({ listLibraries: vi.fn() }))
@@ -19,6 +20,7 @@ vi.mock('@nextcloud/vue/components/NcAppNavigationItem', () => ({ default: {
   template: '<a :href="href" :aria-current="active ? \'page\' : undefined"><slot name="icon" />{{ name }}</a>',
 } }))
 vi.mock('@nextcloud/vue/components/NcButton', () => ({ default: { template: '<button><slot /></button>' } }))
+vi.mock('@nextcloud/vue/components/NcDialog', () => ({ default: { template: '<div role="dialog"><slot /><slot name="actions" /></div>' } }))
 
 const status: AppStatus = {
   app: 'songbook',
@@ -35,6 +37,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  unsavedChanges.value = false
+  resolveLeave(false)
   wrapper?.unmount()
   wrapper = undefined
 })
@@ -98,13 +102,31 @@ describe('Songbook start page', () => {
     expect(getAppStatus).toHaveBeenCalledTimes(2)
   })
 
-  it('cancels an outstanding request when the app is unmounted', () => {
+  it('cancels an outstanding request when the app is unmounted', async () => {
     vi.mocked(getAppStatus).mockReturnValue(new Promise(() => {}))
     wrapper = mount(App)
+    await flushPromises()
     const signal = vi.mocked(getAppStatus).mock.calls[0]?.[0]
     expect(signal?.aborted).toBe(false)
     wrapper.unmount()
     wrapper = undefined
     expect(signal?.aborted).toBe(true)
+  })
+
+  it('keeps a dirty editor mounted until the visible discard dialog is accepted', async () => {
+    wrapper = mount(App)
+    await flushPromises()
+    unsavedChanges.value = true
+    await wrapper.get('a[href="#setlists"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="dialog"]').text()).toContain('Dein Entwurf')
+    expect(wrapper.get('h1').text()).toBe('Lieder')
+    await wrapper.findAll('button').find(button => button.text() === 'Weiter bearbeiten')!.trigger('click')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(wrapper.get('h1').text()).toBe('Lieder')
+    await wrapper.get('a[href="#setlists"]').trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === 'Änderungen verwerfen')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('h1').text()).toBe('Setlisten')
   })
 })

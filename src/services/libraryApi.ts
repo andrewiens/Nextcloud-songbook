@@ -6,7 +6,7 @@ export interface Library { id: number; name: string; folderId: number; canImport
 export interface Folder { id: number; name: string; path: string }
 export interface FolderListing { folder: Folder; folders: Folder[] }
 export interface Song { id: number; fileId: number; filename: string; title: string; artist: string; key: string; version: string }
-export interface SongContent extends Song { content: string }
+export interface SongContent extends Song { content: string; revision: string; canEdit: boolean }
 export interface SongListing { songs: Song[]; warnings: string[] }
 export type SongSort = 'title' | 'artist' | 'key'
 
@@ -36,15 +36,17 @@ function songListing(value: unknown): value is SongListing {
 }
 function songContent(value: unknown): value is { song: SongContent } {
   return object(value) && isSong(value.song) && 'content' in value.song && typeof value.song.content === 'string'
+    && 'revision' in value.song && typeof value.song.revision === 'string' && /^[a-f0-9]{64}$/u.test(value.song.revision)
+    && 'canEdit' in value.song && typeof value.song.canEdit === 'boolean'
 }
-async function call<T>(method: 'get' | 'post', path: string, validate: (value: unknown) => value is T, options: {
+async function call<T>(method: 'get' | 'post' | 'put', path: string, validate: (value: unknown) => value is T, options: {
   signal?: AbortSignal; params?: Record<string, string | number>; body?: unknown
 } = {}): Promise<T> {
   try {
     const config = { signal: options.signal, timeout: 30000, headers: { Accept: 'application/json' }, params: { format: 'json', ...options.params } }
     const response = method === 'get'
       ? await axios.get(generateOcsUrl(`/apps/songbook/api/v1/${path}`), config)
-      : await axios.post(generateOcsUrl(`/apps/songbook/api/v1/${path}`), options.body, config)
+      : await axios[method](generateOcsUrl(`/apps/songbook/api/v1/${path}`), options.body, config)
     const data: unknown = response.data
     if (!object(data) || !object(data.ocs) || !object(data.ocs.meta) || data.ocs.meta.status !== 'ok' || !validate(data.ocs.data)) {
       throw new LibraryApiError(502)
@@ -82,4 +84,13 @@ export async function openSong(id: number, signal?: AbortSignal): Promise<SongCo
 }
 export async function importSong(libraryId: number, filename: string, content: string, signal?: AbortSignal): Promise<SongContent> {
   return (await call('post', 'songs/import', songContent, { signal, body: { libraryId, filename, content } })).song
+}
+export async function createSong(libraryId: number, filename: string, content: string): Promise<SongContent> {
+  return (await call('post', 'songs', songContent, { body: { libraryId, filename, content } })).song
+}
+export async function saveSong(id: number, content: string, revision: string): Promise<SongContent> {
+  return (await call('put', `songs/${id}`, songContent, { body: { content, revision } })).song
+}
+export async function exportSong(id: number): Promise<SongContent> {
+  return (await call('get', `songs/${id}/export`, songContent)).song
 }

@@ -93,7 +93,7 @@ class SongbookHttpTest(unittest.TestCase):
 
     def test_anonymous_request_is_rejected(self):
         base = API_PATH.removesuffix("status")
-        for path in ("status", "libraries", "folders", "songs?libraryId=1", "songs/1"):
+        for path in ("status", "libraries", "folders", "songs?libraryId=1", "songs/1", "songs/1/export"):
             status, _, _ = request(base + path, headers={"OCS-APIRequest": "true"})
             self.assertIn(status, (401, 403))
 
@@ -138,7 +138,10 @@ class SongbookHttpTest(unittest.TestCase):
                                            headers={"requesttoken": csrf_token(page)}))
         status, _, _ = request(API_PATH, opener=opener)
         self.assertEqual(status, 412, "Nextcloud OCS must reject a missing CSRF token with 412")
-        for path in ("libraries", "songs/import", "libraries/1/sync"):
+        status, _, _ = request("/ocs/v2.php/apps/songbook/api/v1/songs/1", opener=opener,
+                               method="PUT", data={"content": "[G]Test", "revision": "a" * 64})
+        self.assertEqual(status, 412, "PUT must require a browser CSRF token")
+        for path in ("libraries", "songs", "songs/import", "libraries/1/sync"):
             status, _, _ = request(API_PATH.removesuffix("status") + path, opener=opener,
                                     method="POST", data={})
             self.assertEqual(status, 412, "Mutations must reject a session without a CSRF token")

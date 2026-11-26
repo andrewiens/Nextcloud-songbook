@@ -26,6 +26,11 @@ final class ChordProServiceTest extends TestCase {
 		self::assertSame(str_repeat('ö', 64), $fields['musical_key']);
 	}
 
+	public function testWhitespaceSeparatedMetadataMatchesFrontend(): void {
+		self::assertSame(['title' => 'Test', 'artist' => 'Band', 'musical_key' => 'Bb'],
+			(new ChordProService())->metadata("{t Test}\n{artist Band}\n{key Bb}", 'file.cho'));
+	}
+
 	public static function invalidNames(): array {
 		return array_map(static fn ($value) => [$value], ['', '../song.cho', 'sub/song.cho', 'sub\\song.cho', '.song.cho', "bad\0.cho", "bad\x7f.cho", "bad\xff.cho", 'song.txt', ' song.cho', 'song.cho ', str_repeat('ä', 126) . '.cho']);
 	}

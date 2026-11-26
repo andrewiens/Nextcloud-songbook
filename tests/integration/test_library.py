@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 2 integration tests on the disposable localhost Nextcloud 35.
+"""Phase 2/3 integration tests on the disposable localhost Nextcloud 35.
 
 Creates four temporary accounts, an actual shared folder and ChordPro files.
 Accounts (and therefore their files/shares) are removed even on test failure.
@@ -14,6 +14,7 @@ import argparse
 import base64
 import concurrent.futures
 import json
+import hashlib
 import os
 from pathlib import Path
 import secrets
@@ -21,6 +22,7 @@ import unittest
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 
 from test_http import CONFIG, request
 
@@ -287,6 +289,93 @@ class LibraryHttpTest(unittest.TestCase):
         self.assertEqual(api("/libraries", self.owner, method="POST", data={
             "name": "Do not link the entire home", "folderId": home["id"],
         })[0], 400)
+
+    def test_create_edit_export_preserves_bytes_and_file_id(self):
+        original = "\ufeff" + self.source("Editor test")
+        song = success(api("/songs", self.editor, method="POST", data={
+            "libraryId": self.library["id"], "filename": "editor.chordpro", "content": original,
+        }))["song"]
+        self.assertTrue(song["canEdit"])
+        self.assertEqual(song["revision"], hashlib.sha256(original.encode()).hexdigest())
+        changed = original.replace("Editor test", "New title").replace("A [D]test line.", "[G]Short")
+        updated = success(api("/songs/" + str(song["id"]), self.editor, method="PUT", data={
+            "content": changed, "revision": song["revision"],
+        }))["song"]
+        self.assertEqual(updated["fileId"], song["fileId"])
+        self.assertEqual(updated["title"], "New title")
+        self.assertEqual(updated["content"], changed)
+        self.assertEqual(updated["revision"], hashlib.sha256(changed.encode()).hexdigest())
+        exported = success(api("/songs/" + str(song["id"]) + "/export", self.reader))["song"]
+        self.assertFalse(exported["canEdit"])
+        self.assertEqual(exported["content"].encode(), changed.encode())
+        _, actual, _ = raw_request(dav_path(self.owner, self.folder_name + "/editor.chordpro"), credentials=self.owner)
+        self.assertEqual(actual, changed.encode())
+        self.assertEqual(next(item for item in self.songs(self.reader)["songs"] if item["id"] == song["id"])["title"], "New title")
+        # The default local Nextcloud enables files_versions. The native pre-write
+        # hook must preserve the prior bytes, including when an editor uses a share.
+        versions_path = "/remote.php/dav/versions/" + urllib.parse.quote(self.owner[0], safe="") + "/versions/" + str(song["fileId"])
+        status, versions, _ = raw_request(versions_path, credentials=self.owner, method="PROPFIND", headers={"Depth": "1"})
+        self.assertEqual(status, 207)
+        hrefs = [node.text for node in ET.fromstring(versions).findall(".//{DAV:}href")]
+        prior_versions = [raw_request(href, credentials=self.owner)[1] for href in hrefs if href.startswith(versions_path + "/") and href.rstrip("/") != versions_path]
+        self.assertIn(original.encode(), prior_versions, "Native versions must retain the previous file bytes")
+
+    def test_stale_revision_and_external_edits_never_get_overwritten(self):
+        song = self.import_song("editor-conflict.cho")
+        path = dav_path(self.owner, self.folder_name + "/editor-conflict.cho")
+        external = self.source("Edited in Files")
+        self.assertIn(raw_request(path, credentials=self.owner, method="PUT", body=external.encode())[0], (201, 204))
+        self.assertEqual(api("/songs/" + str(song["id"]), self.editor, method="PUT", data={
+            "content": self.source("Stale draft"), "revision": song["revision"],
+        })[0], 409)
+        self.assertEqual(raw_request(path, credentials=self.owner)[1], external.encode())
+
+    def test_concurrent_edit_has_exactly_one_winner(self):
+        song = self.import_song("editor-concurrent.cho")
+        def submit(index):
+            return api("/songs/" + str(song["id"]), (self.owner, self.editor)[index], method="PUT", data={
+                "content": self.source("Editor " + str(index)), "revision": song["revision"],
+            })
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            responses = list(pool.map(submit, (0, 1)))
+        winners = [index for index, response in enumerate(responses) if response[0] == 200]
+        self.assertEqual(len(winners), 1)
+        self.assertEqual(responses[1 - winners[0]][0], 409)
+        self.assertEqual(success(api("/songs/" + str(song["id"]), self.reader))["song"]["content"], self.source("Editor " + str(winners[0])))
+
+    def test_update_and_export_enforce_permissions(self):
+        song = self.import_song("editor-permissions.cho")
+        for credentials in (self.reader, self.outsider):
+            self.assertIn(api("/songs/" + str(song["id"]), credentials, method="PUT", data={
+                "content": "[D]Unauthorized", "revision": song["revision"],
+            })[0], (403, 404))
+        self.assertIn(api("/songs/" + str(song["id"]) + "/export", self.outsider)[0], (403, 404))
+        self.assertEqual(success(api("/songs/" + str(song["id"]), self.owner))["song"]["content"], song["content"])
+
+    def test_invalid_update_does_not_modify_original(self):
+        song = self.import_song("editor-validation.cho")
+        for data, code in (({"content": "new"}, 400), ({"content": "new", "revision": []}, 400),
+                           ({"content": "", "revision": song["revision"]}, 422),
+                           ({"content": "x" * (MAX_BYTES + 1), "revision": song["revision"]}, 413)):
+            self.assertEqual(api("/songs/" + str(song["id"]), self.editor, method="PUT", data=data)[0], code)
+        self.assertEqual(success(api("/songs/" + str(song["id"]), self.owner))["song"]["content"], song["content"])
+
+    def test_update_permission_does_not_require_create_permission(self):
+        song = self.import_song("update-only.cho")
+        share = success(request(SHARES, credentials=self.owner, method="POST", data={
+            "path": "/" + self.folder_name, "shareType": 0, "shareWith": self.outsider[0], "permissions": 3,
+        }))
+        try:
+            library = next(item for item in success(api("/libraries", self.outsider))["libraries"] if item["id"] == self.library["id"])
+            self.assertFalse(library["canImport"])
+            opened = success(api("/songs/" + str(song["id"]), self.outsider))["song"]
+            self.assertTrue(opened["canEdit"])
+            changed = success(api("/songs/" + str(song["id"]), self.outsider, method="PUT", data={
+                "content": "[D]Update permission", "revision": opened["revision"],
+            }))["song"]
+            self.assertEqual(changed["content"], "[D]Update permission")
+        finally:
+            success(request(SHARES + "/" + str(share["id"]), credentials=self.owner, method="DELETE"))
 
 
 if __name__ == "__main__":

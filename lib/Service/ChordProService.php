@@ -38,7 +38,7 @@ final class ChordProService {
 		$found = [];
 		$content = preg_replace('/^\xEF\xBB\xBF/', '', $content);
 		foreach (preg_split('/\r\n|\r|\n/', $content) as $line) {
-			if (preg_match('/^\s*\{\s*(title|t|artist|key)\s*:\s*(.*?)\s*\}\s*$/i', $line, $match)) {
+			if (preg_match('/^\s*\{\s*(title|t|artist|key)(?:\s*:\s*|\s+)(.*?)\s*\}\s*$/i', $line, $match)) {
 				$key = $aliases[strtolower($match[1])];
 				if (!isset($found[$key]) && trim($match[2]) !== '') {
 					$fields[$key] = trim($match[2]);

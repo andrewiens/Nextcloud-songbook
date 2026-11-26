@@ -20,6 +20,7 @@ final class SongService {
 		private readonly LibraryService $libraries,
 		private readonly ChordProService $chordpro,
 		private readonly ImportWriter $writer,
+		private readonly SongWriter $songWriter,
 	) {
 	}
 
@@ -69,6 +70,8 @@ final class SongService {
 			$song = $this->describe($row);
 			if ($includeContent) {
 				$song['content'] = $content;
+				$song['revision'] = hash('sha256', $content);
+				$song['canEdit'] = $file->isUpdateable();
 			}
 			return $song;
 		} finally {
@@ -105,7 +108,8 @@ final class SongService {
 		return ['songs' => $songs, 'warnings' => $warnings];
 	}
 
-	public function read(int $id): array {
+	/** Resolve through the current user's visible library on every request. */
+	private function resolve(int $id): array {
 		$row = $this->catalog->song($id);
 		if ($row === null) {
 			throw new ApiException('Lied nicht verfügbar.', 404);
@@ -115,10 +119,21 @@ final class SongService {
 			if ($node instanceof File && $node->isReadable()
 				&& (int)$node->getParent()->getId() === (int)$folder->getId()
 				&& $this->chordpro->supported($node->getName())) {
-				return ['song' => $this->indexFile((int)$row['library_id'], $node, true)];
+				return [$row, $node];
 			}
 		}
 		throw new ApiException('Lied nicht verfügbar.', 404);
+	}
+
+	public function read(int $id): array {
+		[$row, $file] = $this->resolve($id);
+		return ['song' => $this->indexFile((int)$row['library_id'], $file, true)];
+	}
+
+	public function update(int $id, string $content, string $revision): array {
+		[, $file] = $this->resolve($id);
+		$this->songWriter->update($file, $content, $revision);
+		return $this->read($id);
 	}
 
 	public function import(int $libraryId, string $filename, string $content): array {

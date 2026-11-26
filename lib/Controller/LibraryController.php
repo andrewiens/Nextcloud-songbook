@@ -91,6 +91,22 @@ final class LibraryController extends OCSController {
 	}
 
 	#[NoAdminRequired]
+	public function createSong(mixed $libraryId = null, mixed $filename = '', mixed $content = ''): DataResponse {
+		return $this->import($libraryId, $filename, $content);
+	}
+
+	#[NoAdminRequired]
+	public function update(mixed $id = null, mixed $content = '', mixed $revision = ''): DataResponse {
+		return $this->execute(fn () => $this->songs->update($this->number($id), $this->text($content), $this->text($revision)));
+	}
+
+	/** JSON preserves the exact UTF-8 source including BOM and line endings. */
+	#[NoAdminRequired]
+	public function export(mixed $id = null): DataResponse {
+		return $this->show($id);
+	}
+
+	#[NoAdminRequired]
 	public function sync(mixed $id = null): DataResponse {
 		return $this->execute(fn () => $this->songs->listing($this->number($id)));
 	}

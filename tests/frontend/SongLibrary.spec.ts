@@ -8,7 +8,7 @@ vi.mock('../../src/services/libraryApi', async (original) => ({ ...await origina
 vi.mock('@nextcloud/l10n', () => ({ translate: (_app: string, text: string) => text }))
 vi.mock('@nextcloud/vue/components/NcButton', () => ({ default: { template: '<button><slot /></button>' } }))
 const library = { id: 1, name: 'Band', folderId: 42, canImport: true }
-const song = { id: 7, fileId: 70, filename: 'Test.cho', title: 'Test song', artist: 'Band', key: 'D', version: 'v1' }
+const song = { id: 7, fileId: 70, filename: 'Test.cho', title: 'Test song', artist: 'Band', key: 'D', version: 'v1', revision: 'a'.repeat(64), canEdit: true }
 let wrapper: VueWrapper | undefined
 
 beforeEach(() => {
@@ -36,8 +36,8 @@ describe('song library interactions', () => {
     expect(wrapper.text()).toContain('Lesezugriff')
     await wrapper.get('.songbook-song').trigger('click')
     await flushPromises()
-    expect(wrapper.get('pre').text()).toBe(content)
-    expect(wrapper.find('pre img, pre script').exists()).toBe(false)
+    expect(wrapper.get('.songbook-sheet').text()).toContain('<script>alert(2)</script>')
+    expect(wrapper.find('.songbook-sheet img, .songbook-sheet script').exists()).toBe(false)
   })
 
   it('ignores an older song response after the user opens another song', async () => {
@@ -52,7 +52,7 @@ describe('song library interactions', () => {
     await flushPromises()
     finish({ ...song, content: 'Stale source' })
     await flushPromises()
-    expect(wrapper.get('pre').text()).toBe('Current source')
+    expect(wrapper.findAll('.songbook-sheet-lyric').map(item => item.element.textContent).join('')).toBe('Current source')
     expect(vi.mocked(openSong).mock.calls[0]?.[1]?.aborted).toBe(true)
   })
 
@@ -61,11 +61,13 @@ describe('song library interactions', () => {
     await flushPromises()
     await wrapper.get('.songbook-song').trigger('click')
     await flushPromises()
-    expect(wrapper.find('pre').exists()).toBe(true)
+    expect(wrapper.find('.songbook-sheet').exists()).toBe(true)
+    await wrapper.findAll('button').find(button => button.text() === 'Zur Bibliothek')!.trigger('click')
+    await flushPromises()
     vi.mocked(openSong).mockRejectedValue(new LibraryApiError(404))
     await wrapper.get('.songbook-song').trigger('click')
     await flushPromises()
-    expect(wrapper.find('pre').exists()).toBe(false)
+    expect(wrapper.find('.songbook-sheet').exists()).toBe(false)
     expect(wrapper.find('.songbook-song').exists()).toBe(false)
     expect(wrapper.emitted('unavailable')).toHaveLength(1)
   })
@@ -81,14 +83,26 @@ describe('song library interactions', () => {
     expect(listSongs).toHaveBeenLastCalledWith(1, 'Grüße', 'title', expect.any(AbortSignal))
   })
 
+  it('cancels a queued search before opening a new draft', async () => {
+    vi.useFakeTimers()
+    wrapper = mount(SongLibrary, { props: { library } })
+    await flushPromises()
+    await wrapper.get('input[type="search"]').setValue('Pending search')
+    await wrapper.findAll('button').find(button => button.text() === 'Neues Lied')!.trigger('click')
+    await wrapper.get('textarea').setValue('[G]Unsaved draft')
+    await vi.advanceTimersByTimeAsync(300)
+    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe('[G]Unsaved draft')
+    expect(listSongs).toHaveBeenCalledTimes(1)
+  })
+
   it('imports the exact source and opens the new song', async () => {
     wrapper = mount(SongLibrary, { props: { library } })
     await flushPromises()
     const original = '\uFEFF{future: unchanged}\r\n[D]Grüße\r\n'
     await chooseFile('Test.cho', original)
     expect(importSong).toHaveBeenCalledWith(1, 'Test.cho', original, expect.any(AbortSignal))
-    expect(wrapper.text()).toContain('Die Datei wurde importiert.')
-    expect(wrapper.get('pre').text()).toBe('[D]Test')
+    expect(wrapper.find('.songbook-sheet').exists()).toBe(true)
+    expect(wrapper.get('.songbook-sheet-chord').text()).toBe('D')
   })
 
   it('rejects invalid local files before uploading and reports collisions', async () => {

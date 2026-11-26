@@ -6,7 +6,7 @@ import { importSong, LibraryApiError, listLibraries, listSongs, openSong } from 
 vi.mock('@nextcloud/axios', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 vi.mock('@nextcloud/router', () => ({ generateOcsUrl: (path: string) => `/nextcloud/ocs/v2.php${path}` }))
 const envelope = (data: unknown) => ({ data: { ocs: { meta: { status: 'ok' }, data } } })
-const song = { id: 1, fileId: 20, title: 'Song', filename: 'song.cho', artist: 'Band', key: 'D', version: 'v1' }
+const song = { id: 1, fileId: 20, title: 'Song', filename: 'song.cho', artist: 'Band', key: 'D', version: 'v1', revision: 'a'.repeat(64), canEdit: true }
 beforeEach(() => { vi.mocked(axios.get).mockReset(); vi.mocked(axios.post).mockReset() })
 
 describe('library API contract', () => {

@@ -10,8 +10,10 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import SongbookIcon from './components/SongbookIcon.vue'
 import LibrarySettings from './components/LibrarySettings.vue'
 import SongLibrary from './components/SongLibrary.vue'
+import DraftGuard from './components/DraftGuard.vue'
 import { getAppStatus } from './services/api'
 import { listLibraries, type Library } from './services/libraryApi'
+import { mayLeaveEditor, protectDraft, savingSong } from './state/editor'
 
 type Section = 'songs' | 'setlists' | 'settings'
 const section = ref<Section>('songs')
@@ -22,12 +24,24 @@ const selectedLibrary = computed(() => libraries.value.find(library => library.i
 let request: AbortController | undefined
 const heading = computed(() => section.value === 'songs' ? t('songbook', 'Lieder')
   : section.value === 'setlists' ? t('songbook', 'Setlisten') : t('songbook', 'Bibliothekseinstellungen'))
-function syncSection(): void {
+async function syncSection(): Promise<void> {
   const hash = window.location.hash.slice(1)
-  if (hash === 'songs' || hash === 'setlists' || hash === 'settings') section.value = hash
+  if ((hash === 'songs' || hash === 'setlists' || hash === 'settings') && hash !== section.value) {
+    window.history.replaceState(null, '', '#' + section.value)
+    if (await mayLeaveEditor()) { section.value = hash; window.location.hash = hash }
+  }
 }
-function go(value: Section): void { section.value = value; window.location.hash = value }
+async function go(value: Section): Promise<void> {
+  if (value === section.value || await mayLeaveEditor()) { section.value = value; window.location.hash = value }
+}
+async function chooseLibrary(event: Event): Promise<void> {
+  const select = event.target as HTMLSelectElement
+  const id = Number(select.value)
+  select.value = String(selectedId.value)
+  if (await mayLeaveEditor()) selectedId.value = id
+}
 async function connect(preferredId?: number): Promise<void> {
+  if (!await mayLeaveEditor()) return
   request?.abort()
   const current = request = new AbortController()
   connection.value = 'loading'
@@ -47,19 +61,20 @@ async function connect(preferredId?: number): Promise<void> {
 }
 async function connected(library: Library): Promise<void> { await connect(library.id); go('songs') }
 syncSection()
-onMounted(() => { window.addEventListener('hashchange', syncSection); void connect() })
-onBeforeUnmount(() => { request?.abort(); window.removeEventListener('hashchange', syncSection) })
+onMounted(() => { window.addEventListener('hashchange', syncSection); window.addEventListener('beforeunload', protectDraft); void connect() })
+onBeforeUnmount(() => { request?.abort(); window.removeEventListener('hashchange', syncSection); window.removeEventListener('beforeunload', protectDraft) })
 </script>
 
 <template>
   <NcContent app-name="songbook">
+    <DraftGuard />
     <NcAppNavigation :aria-label="t('songbook', 'Songbook-Navigation')">
       <template #list>
         <NcAppNavigationItem
           :name="t('songbook', 'Lieder')"
           href="#songs"
           :active="section === 'songs'"
-          @click="section = 'songs'"
+          @click.prevent="go('songs')"
         >
           <template #icon>
             <SongbookIcon
@@ -72,7 +87,7 @@ onBeforeUnmount(() => { request?.abort(); window.removeEventListener('hashchange
           :name="t('songbook', 'Setlisten')"
           href="#setlists"
           :active="section === 'setlists'"
-          @click="section = 'setlists'"
+          @click.prevent="go('setlists')"
         >
           <template #icon>
             <SongbookIcon
@@ -85,7 +100,7 @@ onBeforeUnmount(() => { request?.abort(); window.removeEventListener('hashchange
           :name="t('songbook', 'Bibliothekseinstellungen')"
           href="#settings"
           :active="section === 'settings'"
-          @click="section = 'settings'"
+          @click.prevent="go('settings')"
         />
       </template>
       <template #footer>
@@ -145,7 +160,9 @@ onBeforeUnmount(() => { request?.abort(); window.removeEventListener('hashchange
                 >{{ t('songbook', 'Bibliothek') }}
                   <select
                     id="songbook-library"
-                    v-model="selectedId"
+                    :value="selectedId"
+                    :disabled="savingSong"
+                    @change="chooseLibrary"
                   ><option
                     v-for="library in libraries"
                     :key="library.id"

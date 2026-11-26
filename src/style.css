@@ -95,8 +95,35 @@
 .songbook-song[aria-pressed="true"] { outline: 2px solid var(--color-primary-element); outline-offset: -2px; }
 .songbook-song strong, .songbook-song span, .songbook-song small { overflow-wrap: anywhere; }
 .songbook-song span, .songbook-song small { color: var(--color-text-maxcontrast); }
-.songbook-source { min-width: 0; padding: 16px; background: var(--color-background-dark); border-radius: var(--border-radius-large); }
-.songbook-source h2 { font-size: 22px; overflow-wrap: anywhere; }
-.songbook-source pre { font-family: ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; padding: 12px 0; tab-size: 4; }
 @media (max-width: 1100px) { .songbook-library-layout { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 480px) { .songbook-toolbar > .songbook-field { width: 100%; } }
+
+/* Each chord and its exact lyric anchor occupy the same grid column.
+   Words stay together across chord boundaries; wrapping occurs between words. */
+.songbook-editor-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; margin-top: 24px; }
+.songbook-editor-source, .songbook-preview { min-width: 0; }
+.songbook-editor-source > label { font-size: 18px; font-weight: 600; }
+.songbook-editor-source textarea { width: 100%; min-height: 60vh; resize: vertical; box-sizing: border-box; font-family: ui-monospace, monospace; font-size: 15px; line-height: 1.65; padding: 16px; margin: 12px 0; tab-size: 4; }
+.songbook-preview { border: 1px solid var(--color-border); border-radius: var(--border-radius-large); padding: clamp(16px, 2vw, 32px); margin-top: 20px; }
+.songbook-editor-columns .songbook-preview { margin-top: 0; }
+.songbook-sheet { font-size: 18px; line-height: 1.5; }
+.songbook-sheet h2 { font-size: 28px; line-height: 1.3; margin: 0 0 8px; overflow-wrap: anywhere; }
+.songbook-sheet header { margin-bottom: 24px; }
+.songbook-sheet header p, .songbook-sheet-footer p { overflow-wrap: anywhere; }
+.songbook-sheet-details, .songbook-sheet-footer { color: var(--color-text-maxcontrast); font-size: 14px; }
+.songbook-sheet-line { overflow-x: auto; padding-bottom: 4px; }
+.songbook-sheet-word { display: inline-flex; vertical-align: top; white-space: pre; }
+.songbook-sheet-part { display: inline-grid; grid-template-rows: 1.35em 1.5em; vertical-align: top; }
+.songbook-sheet-chord { font-weight: 700; color: var(--color-primary-element); font-size: .85em; line-height: 1.5; min-width: 0; white-space: pre; }
+.songbook-sheet-lyric { white-space: pre; line-height: 1.5; tab-size: 4; }
+.songbook-sheet-blank { height: 1em; }
+.songbook-sheet-section { font-size: 16px; font-weight: 700; margin: 16px 0 8px; overflow-wrap: anywhere; }
+.songbook-sheet-chorus { border-inline-start: 3px solid var(--color-border); padding-inline-start: 12px; }
+.songbook-sheet-instrumental .songbook-sheet-part { display: inline-flex; align-items: baseline; }
+.songbook-sheet-instrumental .songbook-sheet-chord { font-family: ui-monospace, monospace; }
+.songbook-sheet-literal { font-family: ui-monospace, monospace; overflow-x: auto; white-space: pre; line-height: 1.5; }
+.songbook-sheet-footer { margin-top: 32px; }
+@media (max-width: 1200px) {
+  .songbook-editor-columns { grid-template-columns: minmax(0, 1fr); }
+  .songbook-editor-source textarea { min-height: 320px; }
+}

@@ -3,6 +3,7 @@
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { translate as t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import SongEditor from './SongEditor.vue'
 import { importSong, listSongs, openSong, LibraryApiError, type Library, type Song, type SongContent, type SongSort } from '../services/libraryApi'
 import { decodeChordPro, ImportValidationError, MAX_SONG_BYTES } from '../services/chordProImport'
 
@@ -13,6 +14,7 @@ const sort = ref<SongSort>('title')
 const songs = ref<Song[]>([])
 const warnings = ref<string[]>([])
 const selected = ref<SongContent>()
+const creating = ref(false)
 const loading = ref(false)
 const opening = ref(false)
 const importing = ref(false)
@@ -32,7 +34,19 @@ function message(cause: unknown): string {
   }
   return t('songbook', 'Die Anfrage ist fehlgeschlagen. Prüfe deine Verbindung und lade erneut.')
 }
-function clearSong(): void { songRequest?.abort(); selected.value = undefined; opening.value = false }
+function clearSong(): void { songRequest?.abort(); selected.value = undefined; opening.value = false; creating.value = false }
+function stopListing(): void {
+  if (debounce) { clearTimeout(debounce); debounce = undefined }
+  listRequest?.abort()
+  loading.value = false
+}
+function createDraft(): void { stopListing(); clearSong(); creating.value = true }
+function savedSong(song: SongContent): void {
+  selected.value = song
+  const index = songs.value.findIndex(item => item.id === song.id)
+  if (index < 0) songs.value.push(song)
+  else songs.value[index] = song
+}
 async function load(): Promise<void> {
   listRequest?.abort()
   clearSong()
@@ -54,6 +68,7 @@ async function load(): Promise<void> {
   } finally { if (!current.signal.aborted) loading.value = false }
 }
 async function selectSong(id: number): Promise<void> {
+  stopListing()
   clearSong()
   const current = songRequest = new AbortController()
   opening.value = true
@@ -121,143 +136,147 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="songbook-library">
-    <div class="songbook-toolbar">
-      <label
-        class="songbook-field"
-        for="songbook-search"
-      >{{ t('songbook', 'Lieder suchen') }}
-        <input
-          id="songbook-search"
-          v-model="search"
-          type="search"
-          maxlength="200"
-          :placeholder="t('songbook', 'Titel, Interpret oder Tonart')"
-        >
-      </label>
-      <label
-        class="songbook-field"
-        for="songbook-sort"
-      >{{ t('songbook', 'Sortieren nach') }}
-        <select
-          id="songbook-sort"
-          v-model="sort"
-        ><option value="title">{{ t('songbook', 'Titel') }}</option><option value="artist">{{ t('songbook', 'Interpret') }}</option><option value="key">{{ t('songbook', 'Tonart') }}</option></select>
-      </label>
-      <NcButton
-        :disabled="loading || importing"
-        @click="load"
-      >
-        {{ t('songbook', 'Lieder aktualisieren') }}
-      </NcButton>
-    </div>
-    <label
-      v-if="library.canImport"
-      class="songbook-import"
-      for="songbook-import"
-    >{{ t('songbook', 'ChordPro-Datei importieren (max. 256 KiB)') }}
-      <input
-        id="songbook-import"
-        type="file"
-        accept=".cho,.pro,.chordpro"
-        :disabled="importing"
-        @change="importFile"
-      >
-    </label>
-    <p
-      v-else
-      class="songbook-muted"
-    >
-      {{ t('songbook', 'Du hast Lesezugriff auf diese Bibliothek.') }}
-    </p>
-    <p
-      v-if="importing"
-      role="status"
-    >
-      {{ t('songbook', 'Datei wird importiert …') }}
-    </p>
-    <p
-      v-if="notice"
-      role="status"
-    >
-      {{ notice }}
-    </p>
-    <p
-      v-if="error"
-      class="songbook-error"
-      role="alert"
-    >
-      {{ error }}
-    </p>
-    <ul
-      v-if="warnings.length"
-      class="songbook-warnings"
-      :aria-label="t('songbook', 'Hinweise zum Abgleich')"
-    >
-      <li
-        v-for="(warning, index) in warnings"
-        :key="index"
-      >
-        {{ warning }}
-      </li>
-    </ul>
-    <div class="songbook-library-layout">
-      <div
-        :aria-busy="loading"
-        aria-live="polite"
-      >
-        <p v-if="loading">
-          {{ t('songbook', 'Lieder werden geladen …') }}
-        </p>
-        <p v-else-if="!songs.length && !error">
-          {{ search ? t('songbook', 'Keine passenden Lieder.') : t('songbook', 'Noch keine Lieder. Importiere eine ChordPro-Datei oder lege sie in den verbundenen Ordner.') }}
-        </p>
-        <ul
-          v-else
-          class="songbook-songs"
-          :aria-label="t('songbook', 'Lieder')"
-        >
-          <li
-            v-for="song in songs"
-            :key="song.id"
+    <SongEditor
+      v-if="selected || creating"
+      :song="selected"
+      :library-id="library.id"
+      @close="load"
+      @saved="savedSong"
+    />
+    <template v-else>
+      <div class="songbook-toolbar">
+        <label
+          class="songbook-field"
+          for="songbook-search"
+        >{{ t('songbook', 'Lieder suchen') }}
+          <input
+            id="songbook-search"
+            v-model="search"
+            type="search"
+            maxlength="200"
+            :placeholder="t('songbook', 'Titel, Interpret oder Tonart')"
           >
-            <button
-              type="button"
-              class="songbook-song"
-              :aria-pressed="selected?.id === song.id"
-              @click="selectSong(song.id)"
-            >
-              <strong>{{ song.title || song.filename }}</strong>
-              <span>{{ song.artist || t('songbook', 'Kein Interpret') }} · {{ song.key || t('songbook', 'Keine Tonart') }}</span>
-              <small>{{ song.filename }}</small>
-            </button>
-          </li>
-        </ul>
-      </div>
-      <section
-        v-if="selected || opening"
-        class="songbook-source"
-        :aria-busy="opening"
-        :aria-label="t('songbook', 'Lied anzeigen')"
-      >
-        <p
-          v-if="opening"
-          role="status"
+        </label>
+        <label
+          class="songbook-field"
+          for="songbook-sort"
+        >{{ t('songbook', 'Sortieren nach') }}
+          <select
+            id="songbook-sort"
+            v-model="sort"
+          ><option value="title">{{ t('songbook', 'Titel') }}</option><option value="artist">{{ t('songbook', 'Interpret') }}</option><option value="key">{{ t('songbook', 'Tonart') }}</option></select>
+        </label>
+        <NcButton
+          :disabled="loading || importing"
+          @click="load"
         >
-          {{ t('songbook', 'Lied wird geöffnet …') }}
-        </p>
-        <template v-else-if="selected">
-          <div class="songbook-toolbar">
-            <h2>{{ selected.title || selected.filename }}</h2><NcButton @click="clearSong">
-              {{ t('songbook', 'Lied schließen') }}
-            </NcButton>
-          </div>
-          <p>{{ selected.artist }} <span v-if="selected.key">· {{ selected.key }}</span></p>
-          <p class="songbook-muted">
-            {{ t('songbook', 'ChordPro-Quelltext') }}
+          {{ t('songbook', 'Lieder aktualisieren') }}
+        </NcButton>
+        <NcButton
+          v-if="library.canImport"
+          variant="primary"
+          :disabled="loading || importing"
+          @click="createDraft"
+        >
+          Neues Lied
+        </NcButton>
+      </div>
+      <label
+        v-if="library.canImport"
+        class="songbook-import"
+        for="songbook-import"
+      >{{ t('songbook', 'ChordPro-Datei importieren (max. 256 KiB)') }}
+        <input
+          id="songbook-import"
+          type="file"
+          accept=".cho,.pro,.chordpro"
+          :disabled="importing"
+          @change="importFile"
+        >
+      </label>
+      <p
+        v-else
+        class="songbook-muted"
+      >
+        {{ t('songbook', 'Du hast Lesezugriff auf diese Bibliothek.') }}
+      </p>
+      <p
+        v-if="importing"
+        role="status"
+      >
+        {{ t('songbook', 'Datei wird importiert …') }}
+      </p>
+      <p
+        v-if="notice"
+        role="status"
+      >
+        {{ notice }}
+      </p>
+      <p
+        v-if="error"
+        class="songbook-error"
+        role="alert"
+      >
+        {{ error }}
+      </p>
+      <ul
+        v-if="warnings.length"
+        class="songbook-warnings"
+        :aria-label="t('songbook', 'Hinweise zum Abgleich')"
+      >
+        <li
+          v-for="(warning, index) in warnings"
+          :key="index"
+        >
+          {{ warning }}
+        </li>
+      </ul>
+      <div class="songbook-library-layout">
+        <div
+          :aria-busy="loading"
+          aria-live="polite"
+        >
+          <p v-if="loading">
+            {{ t('songbook', 'Lieder werden geladen …') }}
           </p>
-          <pre tabindex="0">{{ selected.content }}</pre>
-        </template>
-      </section>
-    </div>
+          <p v-else-if="!songs.length && !error">
+            {{ search ? t('songbook', 'Keine passenden Lieder.') : t('songbook', 'Noch keine Lieder. Importiere eine ChordPro-Datei oder lege sie in den verbundenen Ordner.') }}
+          </p>
+          <ul
+            v-else
+            class="songbook-songs"
+            :aria-label="t('songbook', 'Lieder')"
+          >
+            <li
+              v-for="song in songs"
+              :key="song.id"
+            >
+              <button
+                type="button"
+                class="songbook-song"
+                :disabled="importing"
+                @click="selectSong(song.id)"
+              >
+                <strong>{{ song.title || song.filename }}</strong>
+                <span>{{ song.artist || t('songbook', 'Kein Interpret') }} · {{ song.key || t('songbook', 'Keine Tonart') }}</span>
+                <small>{{ song.filename }}</small>
+              </button>
+            </li>
+          </ul>
+        </div>
+        <section
+          v-if="opening"
+          :aria-busy="opening"
+          :aria-label="t('songbook', 'Lied anzeigen')"
+        >
+          <p
+            v-if="opening"
+            role="status"
+          >
+            {{ t('songbook', 'Lied wird geöffnet …') }}
+          </p>
+        </section>
+      </div>
+    </template>
   </section>
 </template>
