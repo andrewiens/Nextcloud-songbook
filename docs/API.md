@@ -1,4 +1,4 @@
-# OCS-API v1 – Phase 3
+# OCS-API v1 – Phase 4
 
 Basis: `/ocs/v2.php/apps/songbook/api/v1/`. Alle Endpunkte erfordern Nextcloud-Authentifizierung. Browser verwenden `@nextcloud/axios` für den Request-Token und `@nextcloud/router` für das Installations-Unterverzeichnis. `NoAdminRequired` erlaubt gewöhnliche Benutzer; kein API-Endpunkt deaktiviert CSRF. Nur die navigierbare HTML-Seite trägt `NoCSRFRequired`.
 
@@ -6,7 +6,7 @@ JSON über `Accept: application/json` oder `format=json` anfordern. Antworten st
 
 | Methode / Pfad | Eingabe | Inhalt von `ocs.data` |
 | --- | --- | --- |
-| GET `status` | – | `app`, installierte `version`, `apiVersion: 1`, `capabilities: {songLibrary: true, setlists: false}` |
+| GET `status` | – | `app`, installierte `version`, `apiVersion: 1`, `capabilities: {songLibrary: true, setlists: true}` |
 | GET `folders` | Query `folderId`, 0 = eigene Dateien | `{folder, folders}` mit jeweils `id`, `name`, benutzerrelativem `path` |
 | GET `libraries` | – | `{libraries: [...]}` mit zugänglichen Bibliotheken |
 | POST `libraries` | JSON `{name, folderId}` | `{library}`; derselbe Ordner liefert dieselbe Bibliothek |
@@ -52,4 +52,30 @@ PUT erfordert Lese- und Aktualisierungsrechte an der bestehenden Datei. Anlegere
 
 Export liefert einen regulären OCS-JSON-Umschlag. Der Browser erstellt daraus eine UTF-8-Datei mit Originalnamen; dies ist kein PDF-Export. Unbekannte Direktiven, BOM und Zeilenenden werden nicht durch den Parser neu erzeugt. Grenzen der Bearbeitung und unterstützte Speicher: [PHASE3.md](PHASE3.md).
 
-Es gibt noch keine Endpunkte für Löschen oder Setlisten. Offizielle Grundlagen: [OCS-Routing](https://docs.nextcloud.com/server/stable/developer_manual/basics/routing.html#ocs-routes), [Controller-Sicherheit](https://docs.nextcloud.com/server/stable/developer_manual/basics/controllers.html), [Dateisystem](https://docs.nextcloud.com/server/stable/developer_manual/basics/storage/filesystem.html).
+Lieddateien werden weiterhin über Nextcloud Files gelöscht; ein Songbook-Endpunkt dafür ist noch nicht vorhanden. Offizielle Grundlagen: [OCS-Routing](https://docs.nextcloud.com/server/stable/developer_manual/basics/routing.html#ocs-routes), [Controller-Sicherheit](https://docs.nextcloud.com/server/stable/developer_manual/basics/controllers.html), [Dateisystem](https://docs.nextcloud.com/server/stable/developer_manual/basics/storage/filesystem.html).
+
+
+## Setlisten
+
+| Methode / Pfad | Eingabe | Inhalt von `ocs.data` |
+| --- | --- | --- |
+| GET `setlists` | Query `libraryId` | `{setlists: [Summary], canEdit}` |
+| POST `setlists` | `{libraryId, name}` | `{setlist}`; leere Setliste mit Revision 1 |
+| GET `setlists/{id}` | Setlisten-ID | `{setlist}` einschließlich aktueller Liedmetadaten |
+| PUT `setlists/{id}` | `{revision, name, items?}` | `{setlist}`; atomare Änderung von Name und optional Einträgen |
+| PUT `setlists/{id}/items` | `{revision, items}` | `{setlist}`; Name bleibt erhalten |
+| DELETE `setlists/{id}` | JSON `{revision}` | `{deleted: true}`; Lieddateien bleiben erhalten |
+
+Summary: `{id, libraryId, name, revision, createdAt, updatedAt}`. Zeitwerte sind Unix-Sekunden. Detail ergänzt `canEdit` und `items`. Ein Eintrag ist `{id, songId, position, notes, song}`. `position` ist nullbasiert und lückenlos. `song` enthält die aktuell zugänglichen Songmetadaten (keinen Quelltext) oder `null`, wenn die Datei fehlt, verschoben oder unlesbar/ungültig ist. Der Quelltext wird bei Bedarf über `GET songs/{songId}` frisch geladen.
+
+Zum Speichern sind Einträge `{id?, songId, notes?}` in der gewünschten Reihenfolge zu senden. Ohne `id` entsteht eine neue Position; eine vorhandene `id` gehört zu genau dieser Setliste und behält ihre `songId`. Dieselbe `songId` darf beliebig oft bis zum Eintragslimit vorkommen, dieselbe Eintrags-ID nur einmal. Nicht mehr mitgesendete Einträge werden entfernt. Bestehende Positionen mit fehlenden Liedern dürfen beibehalten, sortiert und mit Notizen versehen werden; neue Positionen erfordern ein aktuell lesbares Lied derselben Bibliothek. Einträge sind keine Kopien der Lieddateien.
+
+Beispiel für zwei Vorkommen desselben Liedes:
+
+```json
+{"revision": 1, "name": "Freitagsprobe", "items": [{"songId": 7, "notes": "Intro"}, {"songId": 7, "notes": "Zugabe, Capo 2"}]}
+```
+
+Alle Setlistenoperationen prüfen erneut den Bibliotheksordner aus der Sicht des angemeldeten Benutzers. READ erlaubt Lesen, READ + UPDATE erlaubt Anlegen, Umbenennen, Sortieren, Notizen und Löschen; CREATE allein reicht nicht. Eintrags- und Setlisten-IDs gewähren selbst keine Berechtigung.
+
+Namen: 1–100 UTF-8-Zeichen nach Trimmen, keine Steuerzeichen. Maximal 200 Positionen, je Notiz maximal 1000 UTF-8-Zeichen; Tabulator und Zeilenumbrüche sind erlaubt. Die Übersicht liefert höchstens 1000 Setlisten, darüber HTTP 413. Positive IDs/Revisionen müssen unter 9007199254740991 liegen. Für Updates und Löschen muss die zuletzt gelesene Revision gesendet werden. Ein veralteter Stand führt zu HTTP 409; die gesamte Änderung wird zurückgerollt. Ungültige Einträge verändern weder Namen noch Reihenfolge. Nach einer unklaren Netzwerkantwort aktuellen Stand vergleichen, bevor erneut geschrieben wird. Das Anlegen ist nicht idempotent.

@@ -32,8 +32,18 @@ Speichern braucht UPDATE-Rechte an der Datei, Neuerstellung CREATE-Rechte im Ord
 
 Grenzen: 256 KiB je Lied, höchstens 1.000 direkte Verzeichniseinträge, keine rekursive Indizierung. Der Index erkennt Titel (`title`/`t`), Interpret (`artist`) und Tonart (`key`). Die zusätzliche Vorschau-Teilmenge ist in [PHASE3.md](PHASE3.md) dokumentiert. Der Parser verändert niemals den gespeicherten Quelltext. Es gibt keine dauerhafte Speicherung von Lieddaten im Browser.
 
+## Gemeinsame Setlisten
+
+Die zusätzliche Migration `Version000400Date20261126000000` erzeugt `songbook_setlists` und `songbook_setlist_items`. Der Kopf verweist auf die Bibliothek und führt Name, Revision, Ersteller und Zeitwerte. Jede Position besitzt eine stabile eigene ID, die Song-ID, eine nullbasierte Position und eine Notiz. Ein eindeutiger Index auf `(setlist_id, position)` verhindert doppelte Positionen. Indizes auf Bibliotheks- und Song-ID unterstützen die Zuordnung. Beziehungen werden portabel im Service geprüft; keine datenbankspezifischen Fremdschlüssel oder Löschkaskaden.
+
+`SetlistController` schützt die OCS-Endpunkte. `SetlistService` prüft bei jedem Zugriff den aktuellen Bibliotheksordner über `PermissionService::setlistFolder()`. Lesen benötigt READ, jede Änderung READ + UPDATE. Die Dateianlegerechte CREATE sind davon unabhängig. Verweise auf Songs anderer Bibliotheken werden abgewiesen. Der Service löst jede eindeutige Song-ID aus der aktuellen Benutzersicht auf; fehlende/ungültige Dateien erscheinen als `song: null`, ohne alte Metadaten preiszugeben. Die Position bleibt bestehen. So werden fremde oder gelöschte Dateien nicht über einen veralteten Index sichtbar.
+
+`SetlistStore` lädt Kopf und Positionen mit einem einzelnen LEFT JOIN aus einem konsistenten Datenbankstand. Die Schreibtransaktion beginnt mit einem bedingten Update des Kopfes: Nur `id` plus erwartete `revision` dürfen passen. Genau eine Änderung muss erfolgen, sonst HTTP 409. Erst danach werden die Einträge in derselben Transaktion ersetzt, wobei vorhandene Eintrags-IDs erhalten bleiben. Fehler rollen die gesamte Transaktion zurück. Löschen entfernt Positionen und Kopf gemeinsam. Die Nextcloud-Dateien werden dabei nicht angefasst.
+
+`Setlists.vue` hält einen lokalen Entwurf mit separaten Schlüsseln für noch nicht gespeicherte Positionen. Drag-and-drop über Pointer Capture und beschriftete Pfeil-Schaltflächen ändern dieselbe Reihenfolge. Ein Speichervorgang übermittelt Name und sämtliche Einträge zusammen. Navigation und Browser-Schließen verwenden denselben Entwurfsschutz wie der Liededitor. Ein Konflikt erhält den Entwurf. Die Liedansicht verfolgt die gewählte Position auch nach dem Sortieren und lädt den Quelltext beim Öffnen/Navigieren neu. `SongSheet.vue` bleibt die gemeinsame Akkorddarstellung. Es gibt weder dauerhaften Browsercache noch kopierte Liedtexte in Setlisten.
+
 ## Weitere Phasen
 
-Phase 4: referenzbasierte Setlisten mit Reihenfolge, wiederholten Liedern und Notizen. Phase 5: Tablet-/Auftrittsmodus. Phase 6: Freigabetests, Sicherheitsprüfung und Store-Veröffentlichung. PWA und echte Offline-Synchronisation bleiben spätere Funktionen.
+Phase 5: Tablet-/Auftrittsmodus. Phase 6: Freigabetests, Sicherheitsprüfung und Store-Veröffentlichung. PWA und echte Offline-Synchronisation bleiben spätere Funktionen.
 
 Verwendete öffentliche OCP-Schnittstellen wurden gegen die installierten Nextcloud-35-Quellen und OCP-35-Testtypen geprüft. Offizielle Grundlagen: [Dateisystem](https://docs.nextcloud.com/server/stable/developer_manual/basics/storage/filesystem.html), [Migrationen](https://docs.nextcloud.com/server/stable/developer_manual/basics/storage/migrations.html), [Datenbank](https://docs.nextcloud.com/server/stable/developer_manual/basics/storage/database.html). Tatsächliche Tests und Grenzen: [VALIDATION.md](VALIDATION.md).

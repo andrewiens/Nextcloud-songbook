@@ -1,0 +1,37 @@
+# Phase 4: Gemeinsame Setlisten
+
+Songbook 0.4.0-dev4 ergänzt die gemeinsame Setlistenverwaltung. Die vorhandenen Lieddateien bleiben die einzige führende Quelle für Texte und Akkorde.
+
+## Bedienung
+
+1. **Setlisten** öffnen und die gewünschte Bibliothek auswählen.
+2. Einen Namen eingeben und **Setliste anlegen** wählen.
+3. Rechts nach Liedern suchen und sie durch Anklicken hinzufügen. Dasselbe Lied darf mehrfach vorkommen.
+4. Einträge am Griff ziehen oder mit den beschrifteten Pfeil-Schaltflächen verschieben. Die Pfeile funktionieren auch per Tastatur und Touch.
+5. Bei Bedarf pro Position eine Notiz eingeben, etwa „Capo 2“ oder „direkter Übergang“.
+6. **Setliste speichern** übernimmt Name, Reihenfolge und Notizen zusammen.
+7. Einen Titel in der Liedfolge anklicken, um das Liedblatt zu öffnen. **Vorheriges Lied** und **Nächstes Lied** wechseln zwischen Positionen; doppelte Lieder behalten ihre eigene Notiz.
+
+**Entfernen** löscht nur den Eintrag aus dem Entwurf. **Setliste löschen** zeigt einen Bestätigungsdialog und entfernt anschließend die gemeinsame Setliste mit ihren Notizen. Die Lieddateien bleiben erhalten.
+
+## Gemeinsame Nutzung
+
+Alle Mitglieder mit Leserechten am verbundenen Nextcloud-Ordner sehen dieselben Setlisten. Bearbeitung, Neuerstellung und Löschen benötigen zusätzlich UPDATE am Bibliotheksordner. CREATE ist dafür nicht erforderlich. Freigaben werden weiterhin in Nextcloud Files verwaltet.
+
+Setlisten speichern Song-IDs, keine Kopien. Nach einer Liedänderung wird beim nächsten Öffnen oder mit **Lied neu laden** die aktuelle Datei angezeigt. Es gibt keine automatische Aktualisierung eines bereits geöffneten Liedblatts während des Spielens.
+
+Wird eine Datei gelöscht, aus dem Bibliotheksordner verschoben oder unlesbar, bleibt ihre Position als **Lied nicht verfügbar** erhalten. Reihenfolge und Notizen gehen dadurch nicht verloren. Die Position kann entfernt werden; nach Wiederherstellung mit derselben Datei-ID hilft **Aktuellen Stand laden**. Eine neu angelegte Ersatzdatei mit neuer ID muss neu hinzugefügt werden.
+
+## Konflikte und Entwürfe
+
+Jeder Speicher- und Löschvorgang prüft die zuletzt gelesene Setlistenrevision. Bei gleichzeitigen Änderungen gewinnt genau ein Speicherstand. Der andere Browser erhält einen Konflikthinweis und behält seinen Entwurf. **Aktuellen Stand laden** fragt vor dem Verwerfen ungespeicherter Änderungen nach. Vorher nötige Notizen/Reihenfolge bei Bedarf selbst sichern und danach erneut einarbeiten; es gibt keine automatische Zusammenführung.
+
+Auch Wechsel zur Bibliothek oder zu einer anderen App-Ansicht schützt der Entwurfsdialog. Beim Schließen/Neuladen der Browserseite wird der native Browserhinweis angefordert. Erzwungenes Schließen oder ein Browserabsturz kann einen ungespeicherten Entwurf verlieren; Entwürfe werden nicht dauerhaft im Browser gespeichert.
+
+Grenzen: Namen bis 100 Zeichen, maximal 200 Positionen pro Setliste, Notizen bis 1000 Zeichen. Die Übersicht unterstützt bis zu 1000 Setlisten je Bibliothek. Große Bibliotheken behalten die bestehenden Dateilimits. Die App speichert keine Banddaten im GitHub-Repository.
+
+## Nächste Phase
+
+Phase 5 ergänzt einen ablenkungsarmen Auftrittsmodus mit Vollbild und einstellbarer Schriftgröße. Die vorhandene Liednavigation und die unveränderte Akkorddarstellung bilden dafür die Grundlage. Physische iPad-/Android-Tests, weitere Datenbanksysteme und Store-Freigabe bleiben gesonderte Freigabeschritte.
+
+Technische Details: [API](API.md), [Architektur](ARCHITECTURE.md), [Prüfbericht](VALIDATION.md).

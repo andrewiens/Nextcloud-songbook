@@ -1,62 +1,52 @@
-# Prüfbericht – Phase 3
+# Prüfbericht – Phase 4
 
-Stand: **26.11.2026**, Songbook **0.3.0-dev3**. Parser, Liedblatt, Editor, Erstellen, Speichern, Export und Konfliktprüfung sind lokal implementiert und geprüft. Dies ist eine Entwicklungsstufe; Setlisten, Auftrittsmodus und Store-Veröffentlichung folgen später. Frühere Berichte: [Phase 1](VALIDATION_PHASE1.md), [Phase 2](VALIDATION_PHASE2.md).
+Stand: **27.11.2026**, Songbook **0.4.0-dev4**. Gemeinsame Setlisten mit CRUD, wiederholten Liedreferenzen, Sortierung, Notizen, Liedansicht und Konfliktprüfung sind implementiert. Frühere Berichte: [Phase 1](VALIDATION_PHASE1.md), [Phase 2](VALIDATION_PHASE2.md), [Phase 3](VALIDATION_PHASE3.md).
 
-## Umgebung
+## Umgebung und Prüfungen
 
-Nextcloud 35.0.2, PHP 8.5.12 und SQLite im Compose-Projekt `songbook-dev` auf Port 8081. Node 24, Vue 3.5.45, Nextcloud Vue 9.14.1, Vite 7.3.8, Vitest 4.1.12, PHPUnit 11.5.58. Keine neuen Laufzeitabhängigkeiten. Die Produktionsinstanz bei Wolkensicher wurde nicht verändert.
-
-## Ausgeführte Prüfungen
+Lokale Nextcloud 35.0.2, PHP 8.5.12, SQLite; Compose-Projekt `songbook-dev` auf Port 8081. Node 24, Vue 3.5.45, Nextcloud Vue 9.14.1, Vite 7.3.8, Vitest 4.1.12 und PHPUnit 11.5.58. Keine neuen Laufzeitabhängigkeiten. Wolkensicher wurde nicht verändert.
 
 | Prüfung | Ergebnis |
 | --- | --- |
-| Frontend-Tests | **53 bestanden**, acht Testdateien |
-| PHP-Tests | **42 bestanden**, 148 Assertions |
-| HTTP-Grundtests | **6 bestanden**, einschließlich CSRF für POST/PUT |
-| Bibliotheks-/Editor-Integration | **18 bestanden**, vier echte Konten mit Freigaben |
-| Ergänzte native Versionsprüfung | Originalbytes nach Bearbeitung durch Freigabe-Benutzer über Versions-WebDAV wiedergefunden; betroffener Integrationstest erneut bestanden |
-| ESLint, keine Warnungen erlaubt | Erfolgreich |
-| TypeScript-Prüfung | Erfolgreich |
-| Produktionsbuild | Erfolgreich; JavaScript, CSS und Lizenztexte erzeugt |
-| PHP-Syntaxprüfung | Erfolgreich |
-| Composer-Konfiguration und Audit | Gültig; keine gemeldeten Sicherheitslücken |
-| Offizielles App-Metadatenschema | `info.xml` gültig |
-| npm-Audit mit Schwelle `high` | Exit 0; **16 moderate**, keine hohen/kritischen Befunde |
-| `git diff --check` | Erfolgreich |
+| Frontend-Tests | **64 bestanden**, zehn Testdateien |
+| PHP-Unit-Tests | **65 bestanden**, 218 Assertions |
+| HTTP-Grundtests | **6 bestanden**, Anmeldung, Assets, CSRF einschließlich Setlisten-POST/PUT/DELETE |
+| Bibliotheks-/Editor-Integration | **18 bestanden**, bestehende Funktionen weiterhin nutzbar |
+| Setlisten-Integration | **8 bestanden**, echte Benutzerfreigaben und konkurrierende Anfragen |
+| ESLint ohne Warnungen, TypeScript, Produktionsbuild | Erfolgreich |
+| PHP-Syntax und Composer-Konfiguration | Erfolgreich |
+| Offizielles App-Metadatenschema | Gültig |
+| Composer-Audit | Keine gemeldeten Sicherheitslücken |
+| npm-Audit mit Schwelle `high` | Exit 0; weiterhin 16 moderate, keine hohen/kritischen Befunde |
 
-Damit bestehen **119 unterschiedliche automatisierte Tests**. Prüfschwerpunkte:
+Insgesamt **161 unterschiedliche automatisierte Tests**. Die Bibliotheks-, HTTP- und Setlisten-Integration wurde am 26.11., die abschließende Frontend-/Browserprüfung am 27.11. ausgeführt. GitHub Actions führt dieselben Suiten auf einer frischen Nextcloud-Installation und PHP-Unit-Tests auf PHP 8.3/8.4/8.5 aus. Das Ergebnis gehört jeweils zum geprüften Commit und ist im Repository einsehbar.
 
-- Akkorde an exakten Textoffsets, auch mitten im Wort, mit Umlauten, Slash-Akkorden, führenden/mehrfachen Leerzeichen und Rhythmuszeichen.
-- Unbekannte Direktiven, BOM und CRLF bleiben im Original erhalten; HTML wird nicht ausgeführt.
-- Zwei gleichzeitige Speicheranfragen mit derselben Revision erzeugen genau einen Gewinner. Externe WebDAV-Änderungen werden nicht von veralteten Entwürfen überschrieben.
-- Leser/Außenstehende können nicht schreiben. UPDATE-Rechte ohne CREATE-Rechte erlauben das Bearbeiten, aber keine Neuerstellung.
-- Kürzere neue Inhalte hinterlassen keine alten Dateireste. Alte Revisionen, ersetzte Datei-IDs, fehlender Platz und deaktivierte Dateisperrung werden abgewiesen.
-- Ein simulierter Storage-Fehler nach einem partiellen Schreibvorgang stellt die Originalbytes wieder her.
-- Speicherfehler und Rechteentzug erhalten den lokalen Entwurf. Navigation fragt nach; eine verzögert gestartete Suche kann einen neuen Entwurf nicht schließen.
+## Setlisten-Prüfschwerpunkte
 
-Die HTTP-Grundtests wurden am 21./22.11., die abschließenden Frontend-, PHP- und Editor-Tests am 26.11. ausgeführt. GitHub Actions prüft zusätzlich PHP 8.3/8.4/8.5 sowie eine frische Nextcloud-Installation; das Ergebnis ist beim jeweiligen Commit im Repository einsehbar.
+- Anlegen, Umbenennen, Löschen und beide Update-Endpunkte; gelöschte Setlisten verändern keine Lieddateien.
+- Doppelte Songs besitzen unterschiedliche, beim Sortieren stabile Eintrags-IDs und unabhängige Notizen.
+- Neue Referenzen außerhalb der Bibliothek und fremde Eintrags-IDs werden abgewiesen. Ungültige Listen speichern auch den neuen Namen nicht.
+- Zwei gleichzeitige Updates derselben Revision: genau ein HTTP 200 und ein HTTP 409, kein gemischter Stand. Veraltetes Löschen wird ebenfalls abgewiesen.
+- READ erlaubt Ansehen; READ + UPDATE erlaubt Änderungen ohne CREATE. Leser, Außenstehende und nachträglich entzogene Freigaben werden serverseitig geprüft.
+- Geänderte Originaldateien erscheinen in mehreren Setlisten aktuell. Gelöschte Dateien behalten ihre Position und Notiz, geben aber keine alten Metadaten preis.
+- Frontend: Konfliktentwurf bleibt erhalten, Navigation fragt nach, verspätete Liedantwort überschreibt keine neuere Auswahl, Maus-/Pointer-Sortierung und Ablegen außerhalb der Liste, Löschbestätigung und Revisionsübergabe.
 
 ## Browserprüfung
 
-Im In-App-Browser: neues Testlied erstellen, Live-Vorschau, Speichern, Originalexport, Download eines Konfliktentwurfs, aktueller Serverstand nach Konflikt, erneutes Speichern und Schutzdialog bei Navigation/Bibliothekswechsel. Downloadbytes wurden mit dem jeweiligen Quelltext verglichen. Die abgefragte Konsole enthielt keine JavaScript-Fehler.
+Eigene synthetische Testbibliothek mit zwei selbst verfassten Liedern. Im In-App-Browser geprüft: Setliste anlegen, denselben Song zweimal hinzufügen, separate Notizen, Pfeilschaltflächen, Ziehen am Griff, Speichern und Wiederöffnen, Entwurf behalten/verwerfen, vorheriges/nächstes Lied und positionsbezogene Notizen.
 
-Desktop-Editor bei 1440 × 1100: 11 Akkordanker des synthetischen Testtexts, maximale horizontale Abweichung zum zugehörigen Textanker **0 px**, lange Testzeile auf drei Anzeigezeilen. Tablet-Liedblatt bei 768 × 1024: ebenfalls **0 px**, dieselbe Zeile auf zwei Anzeigezeilen, kein horizontaler Dokumentüberlauf. Die zwei bereitgestellten Dateien wurden zusätzlich gelesen und visuell geprüft: 56 bzw. 63 Akkordanker, jeweils 0 px Abweichung in den geprüften Ansichten.
+Desktop bei 1440 × 1100, Tablet bei 768 × 1024. Die Tabletprüfung des Testliedblatts ergab für alle vier Akkordanker **0 px** horizontale Abweichung vom Textanker; Dokumentbreite und Scrollbreite jeweils **768 px**. Die bestehende Akkorddarstellung wird unverändert wiederverwendet. Nachweise: [Setliste am Desktop](screenshots/phase4-setlist-desktop.jpg), [Liedblatt am Tablet](screenshots/phase4-setlist-tablet.jpg).
 
-Nachweise: [Desktop-Editor](screenshots/phase3-editor-desktop.jpg), [Tablet-Liedblatt](screenshots/phase3-sheet-tablet.jpg). Die veröffentlichten Screenshots und Testfälle enthalten ausschließlich synthetischen Text. Keine physischen iPads oder Android-Geräte getestet.
-
-## Daten und Bereinigung
-
-Der ausdrücklich gewünschte Ordner „Lieder“ ist in der lokalen App verbunden. Schreibtests nutzten ausschließlich temporäre Konten oder eine eigene Testbibliothek. Die vorhandenen Banddateien wurden nicht als Schreibtest verwendet oder zurückgesetzt. Eine Bestandsdatei weicht beim abschließenden Prüfsummenvergleich um ein Byte vom ersten Lesestand ab (Dateizeit 21.11.); diese zwischenzeitliche Änderung wurde belassen. Deshalb wird keine unveränderte Prüfsumme für beide Bestandsdateien behauptet.
-
-Temporäre Konten und ihre Dateien, der Browser-Testordner sowie die zusätzliche wegwerfbare CI-Prüfinstanz wurden entfernt. Nicht mehr erreichbare Testmetadaten können im erneuerbaren Index verbleiben. Die eigentliche Entwicklungsinstanz bleibt erhalten.
+Es wurden keine physischen iPads/Android-Geräte getestet. Pointer-Ereignisse unterstützen Maus, Stift und Touch; die beschrifteten Pfeilschaltflächen bleiben die Tastatur-/Touch-Alternative. Ein unter sehr schnellen Dialogwechseln beobachteter Fokusfehler der Nextcloud-Komponente wird bei den weiteren Gerätetests mitbeobachtet; die geprüften Abbrechen-/Verwerfen-Aktionen funktionierten.
 
 ## Behobene Probleme und Grenzen
 
-- Der anfängliche native Bestätigungsdialog erwies sich im Browser-Test als unzuverlässig. Ein sichtbarer Nextcloud-Dialog schützt jetzt das Verlassen des Editors; Abbrechen und Verwerfen wurden geprüft.
-- Änderungen am Frontend erhielten eine neue App-Entwicklungsversion, damit Nextcloud einen neuen Asset-Cache-Schlüssel ausliefert.
-- Der Versionsvergleich verwendet einen Inhaltshash unter nativer Dateisperre. Ein ETag allein wäre bei raschen Änderungen nicht ausreichend.
-- Der lokale Nextcloud-Upgrade meldet weiterhin zwei fehlende Core-Indizes (`oc_job_classes_registry`, `oc_federated_invites`), keine fehlenden Songbook-Indizes. Die Funktionstests sind bestanden; diese Core-Meldung bleibt gesondert zu prüfen.
+- SQLite unterstützt die ursprünglich verwendete `SELECT FOR UPDATE`-Lesesperre nicht. Kopf und Einträge werden jetzt in einer einzigen konsistenten LEFT-JOIN-Abfrage geladen. Schreibtransaktionen prüfen weiterhin zuerst die Revision.
+- HTML-Drag-and-drop reagierte im eingebetteten Browser nicht zuverlässig. Die Griffe verwenden jetzt Pointer Capture, kennzeichnen das Ziel und ändern erst beim Loslassen die Reihenfolge. Ablegen außerhalb oder Abbruch übernimmt keine neue Reihenfolge.
+- Das Liedblatt wird nach dem vollständigen Laden in den sichtbaren Bereich gescrollt. Dadurch bleibt es auch unter einer längeren Setliste erreichbar.
+- Parallel laufende Testkonten-Verwaltung löste einmal eine SQLite-Sperre bei Anmeldung/Provisionierung aus. Die Suiten wurden danach getrennt erfolgreich ausgeführt. CI führt sie nacheinander aus; der bewusste gleichzeitige Setlisten-Schreibtest bleibt enthalten.
+- Der Nextcloud-Upgrade meldet weiterhin zwei bestehende fehlende Core-Indizes (`oc_job_classes_registry`, `oc_federated_invites`), keine fehlenden Songbook-Indizes.
 
-Externe Speicher, Verschlüsselung, Gruppenordner-ACLs, zusätzliche Storage-Wrapper und MariaDB/PostgreSQL benötigen eigene Integrationstests. Der Schreibpfad ist keine gegen Prozess-/Systemausfall atomare Transaktion. Bei anhaltendem Speicherfehler kann auch der Wiederherstellungsversuch scheitern. Entwürfe werden nicht dauerhaft im Browser gespeichert; erzwungenes Schließen kann sie verlieren. Gemischte Zeilenenden werden nach einer Textänderung auf die zuerst erkannte Art vereinheitlicht. Die vollständige ChordPro-Spezifikation, PDF-Export und Offline-Modus sind nicht implementiert.
+Die Testkonten, synthetischen Prüfsetlisten und Browser-Testdateien wurden nach Prüfung entfernt; nicht erreichbare Bibliotheks-/Songindex-Metadaten können verbleiben. Bandlieder und vom Benutzer angelegte Setlisten wurden nicht für Schreibtests verwendet. Öffentliche Screenshots enthalten nur synthetische Texte.
 
-Die 16 moderaten npm-Befunde betreffen transitive Werkzeuge/Nextcloud-Abhängigkeiten. Ein erzwungenes Downgrade wurde nicht vorgenommen. Vor einem Produktionsrelease neu bewerten. App-ID-Registrierung, Signierung und Store-Freigabe stehen weiterhin aus.
+MariaDB/PostgreSQL, Gruppenordner-ACLs, externe Speicher und Verschlüsselung brauchen eigene Integrationsfreigaben. Der Datenbankcode verwendet die öffentliche Nextcloud-Abstraktion; dies ersetzt keine ausgeführten Tests auf weiteren Datenbanken. Die bisherigen Dateischreibgrenzen stehen im Phase-3-Bericht. Entwürfe sind nicht dauerhaft im Browser gesichert. Vollbild, Schriftgrößensteuerung und Auftrittsmodus gehören zu Phase 5. Signierung und App-Store-Veröffentlichung bleiben offen.

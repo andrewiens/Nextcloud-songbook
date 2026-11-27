@@ -1,8 +1,8 @@
 # Songbook
 
-Native Nextcloud-App zur gemeinsamen Liedverwaltung einer Band. **Phase 3** ergänzt den ChordPro-Editor mit Live-Vorschau, präzise am Text verankerten Akkorden, Erstellen, Speichern, Originalexport und Konflikterkennung. Die Bibliothek verwendet einen ausdrücklich ausgewählten Nextcloud-Ordner und dessen tatsächliche Freigaberechte. Setlisten folgen in Phase 4.
+Native Nextcloud-App zur gemeinsamen Liedverwaltung einer Band. **Phase 4** ergänzt gemeinsame Setlisten mit Liedreferenzen, Drag-and-drop, Notizen pro Position und Konflikterkennung. Der ChordPro-Editor stellt Akkorde präzise über dem Text dar. Bibliotheken und Setlisten verwenden die tatsächlichen Nextcloud-Freigaberechte.
 
-Zum Einstieg: [Bibliothek einrichten](docs/PHASE2.md) und [Lieder bearbeiten](docs/PHASE3.md). Den Code erklärt [CODE_WALKTHROUGH.md](docs/CODE_WALKTHROUGH.md) Schritt für Schritt.
+Zum Einstieg: [Bibliothek einrichten](docs/PHASE2.md), [Lieder bearbeiten](docs/PHASE3.md) und [Setlisten verwenden](docs/PHASE4.md). Den Code erklärt [CODE_WALKTHROUGH.md](docs/CODE_WALKTHROUGH.md) Schritt für Schritt.
 
 Das Entwicklungsziel ist **Nextcloud 35**. Die Versionsgrenze in `appinfo/info.xml` begrenzt die lokale Installation auf diese Hauptversion; sie ersetzt keine Freigabe für den Produktivbetrieb. Tatsächlich ausgeführte Prüfungen und verbleibende Einschränkungen stehen in [docs/VALIDATION.md](docs/VALIDATION.md).
 
@@ -83,6 +83,7 @@ Die HTTP-Tests laufen gegen die oben gestartete und aktivierte **lokale** Instan
 ```sh
 python3 tests/integration/test_http.py
 python3 tests/integration/test_library.py
+python3 tests/integration/test_setlists.py
 ```
 
 Die Tests verwenden die Zugangsdaten aus `.env` und entfernen ihre temporären Konten anschließend. Die erste Suite prüft Anmeldung, Assets und CSRF-Schutz. Die Bibliothekssuite verwendet vier Konten und echte Ordnerfreigaben für Import, Erstellen, Bearbeiten, Export, parallele Zugriffe, Leserechte, entzogene Freigaben und externe Dateiänderungen. Sie sind ausschließlich für die lokale Testinstanz bestimmt. Nicht mehr erreichbare Test-Metadaten können im wiederherstellbaren Index verbleiben; Dateien und Konten werden entfernt. Details: [docs/VALIDATION.md](docs/VALIDATION.md).
@@ -100,7 +101,7 @@ Der Schema-Download erfordert Internetzugriff. Das Skript akzeptiert eine lokal 
 
 ## API und Aufbau
 
-Die API verwendet Nextcloud-Authentifizierung, OCS-Controller und serverseitigen CSRF-Schutz. Sie bietet Bibliothekskonfiguration, Ordnerauswahl, Import, Liedliste, Erstellen, konfliktgeprüftes Speichern und Originalexport. Details: [docs/API.md](docs/API.md).
+Die API verwendet Nextcloud-Authentifizierung, OCS-Controller und serverseitigen CSRF-Schutz. Sie bietet Bibliothekskonfiguration, Ordnerauswahl, Import, Liedliste, Erstellen, konfliktgeprüftes Speichern, Originalexport und gemeinsame Setlisten. Details: [docs/API.md](docs/API.md).
 
 ```text
 songbook/
@@ -145,6 +146,6 @@ Der App-Store-Zugriff bei Wolkensicher ist **keine** Zusage, dass dort dieses lo
 
 ## Nächster Schritt
 
-Phase 4 ergänzt gemeinsame Setlisten mit Liedreferenzen, Reihenfolge und Notizen pro Position. Architektur und Grenzen: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Phase 5 ergänzt den Tablet- und Auftrittsmodus mit Vollbild und einstellbarer Schriftgröße. Architektur und Grenzen: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Die AGPL-Lizenz betrifft den App-Quellcode. Private Lieddateien, Setlisten und Nextcloud-Daten gehören nicht in dieses Repository.

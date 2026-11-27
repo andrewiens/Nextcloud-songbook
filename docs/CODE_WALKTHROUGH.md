@@ -33,3 +33,14 @@ Das Programm besteht aus zwei Teilen: Vue läuft im Browser und zeigt die Oberfl
 15. **Tests und Build sichern den Ablauf ab.** [tests/frontend](../tests/frontend) prüft Vue-Verhalten, Import und API-Antworten. [tests/php](../tests/php) prüft Metadaten, Rechte und Fehlerfälle. [tests/integration](../tests/integration) verwendet echte Nextcloud-Konten und Freigaben. [vite.config.ts](../vite.config.ts) erzeugt die Browserdateien und Lizenzhinweise. Der [CI-Workflow](../.github/workflows/ci.yml) führt diese Prüfungen auf GitHub aus.
 
 Der wichtigste Zusammenhang: Die ChordPro-Datei ist das Original. Der Datenbankindex beschleunigt die Übersicht. Nextcloud entscheidet über die Berechtigungen.
+
+## Phase 4: Vom Setlistenentwurf zur gemeinsamen Ansicht
+
+1. Die neue Migration legt Kopf- und Eintragstabelle an. Ein Lied wird über `song_id` referenziert; jede Wiederholung erhält eine eigene Eintrags-ID und Notiz.
+2. `SetlistController` nimmt die sechs OCS-Endpunkte entgegen. Nextcloud prüft Anmeldung und CSRF, `SetlistInput` prüft IDs, Namen und Eintragslisten.
+3. `SetlistService` löst den Bibliotheksordner aus der Sicht des aktuellen Benutzers auf. READ erlaubt Ansehen, UPDATE erlaubt Setlistenänderungen. Neue Liedreferenzen müssen zur selben Bibliothek gehören und aktuell lesbar sein.
+4. `SetlistStore::snapshot()` lädt Kopf und Einträge in einer gemeinsamen Abfrage. So stammen Revision und Reihenfolge aus demselben Datenbankstand.
+5. Beim Speichern beginnt eine Transaktion mit dem Vergleich der alten Revision. Stimmen ID und Revision, wird die Revision erhöht und die Eintragsfolge ersetzt. Vorhandene Eintrags-IDs bleiben erhalten. Ein Fehler rollt alles zurück; eine bereits veränderte Revision ergibt HTTP 409.
+6. `setlistApi.ts` validiert Antworten, einschließlich eindeutiger Eintrags-IDs und lückenloser Positionen. `Setlists.vue` verwaltet den Entwurf, Drag-and-drop, Pfeilschaltflächen und Notizen. Erst „Setliste speichern“ schreibt den gemeinsamen Stand.
+7. Das Liedblatt liest die Originaldatei über die bestehende Song-API und verwendet `SongSheet.vue`. Es existiert kein zweiter Parser und keine zweite Liedkopie. Beim Sortieren bleibt die geöffnete Position über ihren lokalen Schlüssel ausgewählt.
+8. `DraftGuard.vue` schützt das Verlassen eines ungespeicherten Setlistenentwurfs ebenso wie beim Editor. Konflikte verändern den lokalen Entwurf nicht.
