@@ -70,7 +70,7 @@ def dav_path(credentials, path):
     return "/remote.php/dav/files/" + urllib.parse.quote(credentials[0], safe="") + "/" + urllib.parse.quote(path, safe="/")
 
 
-class LibraryHttpTest(unittest.TestCase):
+class LibraryFixture(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         status, body, _ = request("/status.php")
@@ -135,6 +135,8 @@ class LibraryHttpTest(unittest.TestCase):
         query = urllib.parse.urlencode({"libraryId": self.library["id"], "search": search, "sort": sort})
         return success(api("/songs?" + query, credentials or self.owner))
 
+
+class LibraryHttpTest(LibraryFixture):
     def test_shared_library_visibility_and_same_song_reference(self):
         song = self.import_song("shared-reference.cho")
         for credentials, can_import in ((self.owner, True), (self.editor, True), (self.reader, False)):

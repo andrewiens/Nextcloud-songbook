@@ -67,7 +67,7 @@ describe('Songbook start page', () => {
 
     await wrapper.get('a[href="#setlists"]').trigger('click')
     expect(wrapper.get('h1').text()).toBe('Setlisten')
-    expect(wrapper.get('h2').text()).toBe('Noch keine Setlisten')
+    expect(wrapper.get('h2').text()).toBe('Noch keine Bibliothek verbunden')
     expect(wrapper.get('a[href="#setlists"]').attributes('aria-current')).toBe('page')
 
     await wrapper.get('a[href="#songs"]').trigger('click')

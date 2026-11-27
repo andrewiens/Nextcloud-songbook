@@ -25,7 +25,7 @@ final class StatusServiceTest extends TestCase {
 			'app' => 'songbook',
 			'version' => '0.2.0-dev',
 			'apiVersion' => 1,
-			'capabilities' => ['songLibrary' => true, 'setlists' => false],
+			'capabilities' => ['songLibrary' => true, 'setlists' => true],
 		], $status);
 	}
 }

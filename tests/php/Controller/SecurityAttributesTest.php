@@ -9,6 +9,7 @@ namespace OCA\Songbook\Tests\Controller;
 
 use OCA\Songbook\Controller\PageController;
 use OCA\Songbook\Controller\StatusController;
+use OCA\Songbook\Controller\SetlistController;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\Attribute\PublicPage;
@@ -18,6 +19,17 @@ use ReflectionMethod;
 
 /** Guard against accidentally opening routes while extending the app. HTTP tests verify enforcement. */
 final class SecurityAttributesTest extends TestCase {
+	public function testAllSetlistRoutesRequireAuthenticationAndCsrf(): void {
+		$class = new ReflectionClass(SetlistController::class);
+		self::assertEmpty($class->getAttributes(PublicPage::class));
+		self::assertEmpty($class->getAttributes(NoCSRFRequired::class));
+		foreach (['index', 'show', 'create', 'update', 'items', 'delete'] as $name) {
+			$method = $class->getMethod($name);
+			self::assertEmpty($method->getAttributes(PublicPage::class));
+			self::assertEmpty($method->getAttributes(NoCSRFRequired::class));
+			self::assertCount(1, $method->getAttributes(NoAdminRequired::class));
+		}
+	}
 	public function testStatusRequiresAuthenticationAndKeepsCsrfProtection(): void {
 		$class = new ReflectionClass(StatusController::class);
 		$method = new ReflectionMethod(StatusController::class, 'show');

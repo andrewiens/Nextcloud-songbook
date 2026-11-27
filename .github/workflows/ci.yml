@@ -42,6 +42,7 @@ jobs:
           docker compose up -d --wait --wait-timeout 90 nextcloud
       - run: python3 tests/integration/test_http.py
       - run: python3 tests/integration/test_library.py
+      - run: python3 tests/integration/test_setlists.py
       - name: Stop disposable instance
         if: always()
         run: docker compose down

@@ -26,7 +26,7 @@ function isFolder(value: unknown): value is Folder {
   return object(value) && Number.isSafeInteger(value.id) && Number(value.id) >= 0
     && typeof value.name === 'string' && typeof value.path === 'string'
 }
-function isSong(value: unknown): value is Song {
+export function isSong(value: unknown): value is Song {
   return object(value) && positiveId(value.id) && positiveId(value.fileId)
     && ['filename', 'title', 'artist', 'key', 'version'].every(key => typeof value[key] === 'string')
 }
@@ -39,13 +39,14 @@ function songContent(value: unknown): value is { song: SongContent } {
     && 'revision' in value.song && typeof value.song.revision === 'string' && /^[a-f0-9]{64}$/u.test(value.song.revision)
     && 'canEdit' in value.song && typeof value.song.canEdit === 'boolean'
 }
-async function call<T>(method: 'get' | 'post' | 'put', path: string, validate: (value: unknown) => value is T, options: {
+export async function requestOcs<T>(method: 'get' | 'post' | 'put' | 'delete', path: string, validate: (value: unknown) => value is T, options: {
   signal?: AbortSignal; params?: Record<string, string | number>; body?: unknown
 } = {}): Promise<T> {
   try {
     const config = { signal: options.signal, timeout: 30000, headers: { Accept: 'application/json' }, params: { format: 'json', ...options.params } }
     const response = method === 'get'
       ? await axios.get(generateOcsUrl(`/apps/songbook/api/v1/${path}`), config)
+      : method === 'delete' ? await axios.delete(generateOcsUrl(`/apps/songbook/api/v1/${path}`), { ...config, data: options.body })
       : await axios[method](generateOcsUrl(`/apps/songbook/api/v1/${path}`), options.body, config)
     const data: unknown = response.data
     if (!object(data) || !object(data.ocs) || !object(data.ocs.meta) || data.ocs.meta.status !== 'ok' || !validate(data.ocs.data)) {
@@ -59,38 +60,38 @@ async function call<T>(method: 'get' | 'post' | 'put', path: string, validate: (
   }
 }
 export async function listLibraries(signal?: AbortSignal): Promise<Library[]> {
-  const result = await call('get', 'libraries', (value): value is { libraries: Library[] } =>
+  const result = await requestOcs('get', 'libraries', (value): value is { libraries: Library[] } =>
     object(value) && Array.isArray(value.libraries) && value.libraries.every(isLibrary), { signal })
   return result.libraries
 }
 export function browseFolders(folderId = 0, signal?: AbortSignal): Promise<FolderListing> {
-  return call('get', 'folders', (value): value is FolderListing => object(value) && isFolder(value.folder)
+  return requestOcs('get', 'folders', (value): value is FolderListing => object(value) && isFolder(value.folder)
     && Array.isArray(value.folders) && value.folders.every(isFolder), { signal, params: { folderId } })
 }
 export async function connectLibrary(name: string, folderId: number, signal?: AbortSignal): Promise<Library> {
-  const result = await call('post', 'libraries', (value): value is { library: Library } => object(value) && isLibrary(value.library), {
+  const result = await requestOcs('post', 'libraries', (value): value is { library: Library } => object(value) && isLibrary(value.library), {
     signal, body: { name, folderId },
   })
   return result.library
 }
 export function listSongs(libraryId: number, search: string, sort: SongSort, signal?: AbortSignal): Promise<SongListing> {
-  return call('get', 'songs', songListing, { signal, params: { libraryId, search, sort } })
+  return requestOcs('get', 'songs', songListing, { signal, params: { libraryId, search, sort } })
 }
 export function syncLibrary(libraryId: number, signal?: AbortSignal): Promise<SongListing> {
-  return call('post', `libraries/${libraryId}/sync`, songListing, { signal })
+  return requestOcs('post', `libraries/${libraryId}/sync`, songListing, { signal })
 }
 export async function openSong(id: number, signal?: AbortSignal): Promise<SongContent> {
-  return (await call('get', `songs/${id}`, songContent, { signal })).song
+  return (await requestOcs('get', `songs/${id}`, songContent, { signal })).song
 }
 export async function importSong(libraryId: number, filename: string, content: string, signal?: AbortSignal): Promise<SongContent> {
-  return (await call('post', 'songs/import', songContent, { signal, body: { libraryId, filename, content } })).song
+  return (await requestOcs('post', 'songs/import', songContent, { signal, body: { libraryId, filename, content } })).song
 }
 export async function createSong(libraryId: number, filename: string, content: string): Promise<SongContent> {
-  return (await call('post', 'songs', songContent, { body: { libraryId, filename, content } })).song
+  return (await requestOcs('post', 'songs', songContent, { body: { libraryId, filename, content } })).song
 }
 export async function saveSong(id: number, content: string, revision: string): Promise<SongContent> {
-  return (await call('put', `songs/${id}`, songContent, { body: { content, revision } })).song
+  return (await requestOcs('put', `songs/${id}`, songContent, { body: { content, revision } })).song
 }
 export async function exportSong(id: number): Promise<SongContent> {
-  return (await call('get', `songs/${id}/export`, songContent)).song
+  return (await requestOcs('get', `songs/${id}/export`, songContent)).song
 }

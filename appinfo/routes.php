@@ -10,6 +10,12 @@ return [
 		['name' => 'page#index', 'url' => '/', 'verb' => 'GET'],
 	],
 	'ocs' => [
+		['name' => 'setlist#index', 'url' => '/api/v1/setlists', 'verb' => 'GET'],
+		['name' => 'setlist#create', 'url' => '/api/v1/setlists', 'verb' => 'POST'],
+		['name' => 'setlist#show', 'url' => '/api/v1/setlists/{id}', 'verb' => 'GET'],
+		['name' => 'setlist#update', 'url' => '/api/v1/setlists/{id}', 'verb' => 'PUT'],
+		['name' => 'setlist#items', 'url' => '/api/v1/setlists/{id}/items', 'verb' => 'PUT'],
+		['name' => 'setlist#delete', 'url' => '/api/v1/setlists/{id}', 'verb' => 'DELETE'],
 		['name' => 'status#show', 'url' => '/api/v1/status', 'verb' => 'GET'],
 		['name' => 'library#folders', 'url' => '/api/v1/folders', 'verb' => 'GET'],
 		['name' => 'library#index', 'url' => '/api/v1/libraries', 'verb' => 'GET'],

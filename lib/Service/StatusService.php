@@ -24,7 +24,7 @@ final class StatusService {
 			'apiVersion' => 1,
 			'capabilities' => [
 				'songLibrary' => true,
-				'setlists' => false,
+				'setlists' => true,
 			],
 		];
 	}

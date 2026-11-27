@@ -4,8 +4,8 @@
     <id>songbook</id>
     <name>Songbook</name>
     <summary>A shared ChordPro songbook for bands</summary>
-    <description>Songbook is a native Nextcloud app for a band's shared song library and setlists. This development version supports shared folder libraries, ChordPro import and export, indexed search, chord sheets and an editor with live preview and conflict-checked saving. Setlists follow in Phase 4.</description>
-    <version>0.3.0-dev3</version>
+    <description>Songbook is a native Nextcloud app for a band's shared song library and setlists. This development version supports shared folder libraries, ChordPro import and export, indexed search, chord sheets and an editor with live preview and conflict-checked saving. Shared setlists support ordered song references, per-position notes and conflict-checked editing.</description>
+    <version>0.4.0-dev4</version>
     <licence>AGPL-3.0-or-later</licence>
     <author>Songbook contributors</author>
     <namespace>Songbook</namespace>

@@ -10,6 +10,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import SongbookIcon from './components/SongbookIcon.vue'
 import LibrarySettings from './components/LibrarySettings.vue'
 import SongLibrary from './components/SongLibrary.vue'
+import Setlists from './components/Setlists.vue'
 import DraftGuard from './components/DraftGuard.vue'
 import { getAppStatus } from './services/api'
 import { listLibraries, type Library } from './services/libraryApi'
@@ -142,15 +143,6 @@ onBeforeUnmount(() => { request?.abort(); window.removeEventListener('hashchange
               v-if="section === 'settings'"
               @connected="connected"
             />
-            <div
-              v-else-if="section === 'setlists'"
-              class="songbook-state"
-            >
-              <SongbookIcon
-                kind="setlists"
-                :size="64"
-              /><h2>{{ t('songbook', 'Noch keine Setlisten') }}</h2><p>{{ t('songbook', 'Hier ist Platz für die Liedfolgen eurer Proben und Auftritte.') }}</p>
-            </div>
             <template v-else>
               <div class="songbook-toolbar songbook-library-selector">
                 <label
@@ -173,8 +165,13 @@ onBeforeUnmount(() => { request?.abort(); window.removeEventListener('hashchange
                   {{ t('songbook', 'Bibliotheken neu laden') }}
                 </NcButton>
               </div>
+              <Setlists
+                v-if="selectedLibrary && section === 'setlists'"
+                :key="`setlists-${selectedLibrary.id}`"
+                :library="selectedLibrary"
+              />
               <SongLibrary
-                v-if="selectedLibrary"
+                v-else-if="selectedLibrary"
                 :key="selectedLibrary.id"
                 :library="selectedLibrary"
                 @unavailable="connect()"

@@ -89,11 +89,11 @@ class SongbookHttpTest(unittest.TestCase):
         self.assertEqual(data["app"], "songbook")
         self.assertEqual(data["apiVersion"], 1)
         self.assertTrue(data["version"])
-        self.assertEqual(data["capabilities"], {"songLibrary": True, "setlists": False})
+        self.assertEqual(data["capabilities"], {"songLibrary": True, "setlists": True})
 
     def test_anonymous_request_is_rejected(self):
         base = API_PATH.removesuffix("status")
-        for path in ("status", "libraries", "folders", "songs?libraryId=1", "songs/1", "songs/1/export"):
+        for path in ("status", "libraries", "folders", "songs?libraryId=1", "songs/1", "songs/1/export", "setlists?libraryId=1", "setlists/1"):
             status, _, _ = request(base + path, headers={"OCS-APIRequest": "true"})
             self.assertIn(status, (401, 403))
 
@@ -141,10 +141,14 @@ class SongbookHttpTest(unittest.TestCase):
         status, _, _ = request("/ocs/v2.php/apps/songbook/api/v1/songs/1", opener=opener,
                                method="PUT", data={"content": "[G]Test", "revision": "a" * 64})
         self.assertEqual(status, 412, "PUT must require a browser CSRF token")
-        for path in ("libraries", "songs", "songs/import", "libraries/1/sync"):
+        for path in ("libraries", "songs", "songs/import", "libraries/1/sync", "setlists"):
             status, _, _ = request(API_PATH.removesuffix("status") + path, opener=opener,
                                     method="POST", data={})
             self.assertEqual(status, 412, "Mutations must reject a session without a CSRF token")
+
+        for method, path in (("PUT", "setlists/1"), ("PUT", "setlists/1/items"), ("DELETE", "setlists/1")):
+            status, _, _ = request(API_PATH.removesuffix("status") + path, opener=opener, method=method, data={"revision": 1})
+            self.assertEqual(status, 412, "Setlist writes must require a browser CSRF token")
 
 
 if __name__ == "__main__":

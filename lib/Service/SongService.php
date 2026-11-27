@@ -130,6 +130,11 @@ final class SongService {
 		return ['song' => $this->indexFile((int)$row['library_id'], $file, true)];
 	}
 
+	public function metadata(int $id): array {
+		[$row, $file] = $this->resolve($id);
+		return $this->indexFile((int)$row['library_id'], $file);
+	}
+
 	public function update(int $id, string $content, string $revision): array {
 		[, $file] = $this->resolve($id);
 		$this->songWriter->update($file, $content, $revision);

@@ -22,12 +22,21 @@ class PermissionService {
 	}
 
 	public function folder(int $id, bool $write = false): Folder {
+		return $this->visibleFolder($id, $write, static fn (Folder $folder): bool => (bool)$folder->isCreatable());
+	}
+
+	/** Setlist changes require UPDATE on the library folder, independently of CREATE. */
+	public function setlistFolder(int $id, bool $write = false): Folder {
+		return $this->visibleFolder($id, $write, static fn (Folder $folder): bool => (bool)$folder->isUpdateable());
+	}
+
+	private function visibleFolder(int $id, bool $write, callable $canWrite): Folder {
 		$home = $this->home();
 		$nodes = $id === 0 || (int)$home->getId() === $id ? [$home] : $home->getById($id);
 		$readable = null;
 		foreach ($nodes as $node) {
 			if ($node instanceof Folder && $node->isReadable()) {
-				if ($node->isCreatable()) {
+				if ($canWrite($node)) {
 					return $node;
 				}
 				$readable ??= $node;
@@ -36,6 +45,6 @@ class PermissionService {
 		if ($readable !== null && !$write) {
 			return $readable;
 		}
-		throw new ApiException($readable ? 'Keine Berechtigung zum Importieren in diesen Ordner.' : 'Ordner nicht verfügbar.', $readable ? 403 : 404);
+		throw new ApiException($readable ? 'Keine Berechtigung für diese Änderung in der Bibliothek.' : 'Ordner nicht verfügbar.', $readable ? 403 : 404);
 	}
 }
