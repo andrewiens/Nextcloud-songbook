@@ -42,8 +42,18 @@ Die zusätzliche Migration `Version000400Date20261126000000` erzeugt `songbook_s
 
 `Setlists.vue` hält einen lokalen Entwurf mit separaten Schlüsseln für noch nicht gespeicherte Positionen. Drag-and-drop über Pointer Capture und beschriftete Pfeil-Schaltflächen ändern dieselbe Reihenfolge. Ein Speichervorgang übermittelt Name und sämtliche Einträge zusammen. Navigation und Browser-Schließen verwenden denselben Entwurfsschutz wie der Liededitor. Ein Konflikt erhält den Entwurf. Die Liedansicht verfolgt die gewählte Position auch nach dem Sortieren und lädt den Quelltext beim Öffnen/Navigieren neu. `SongSheet.vue` bleibt die gemeinsame Akkorddarstellung. Es gibt weder dauerhaften Browsercache noch kopierte Liedtexte in Setlisten.
 
+## Tablet- und Auftrittsmodus
+
+`PerformanceView.vue` öffnet eine gespeicherte Setliste erneut über die bestehende OCS-API. Die beim Start geladene Reihenfolge und ihre Notizen bleiben während des Auftritts stabil. Die ausgewählte Eintrags-ID bestimmt die Startposition; doppelte Liedreferenzen bleiben getrennte Positionen. Ungespeicherte Setlisten müssen zuerst gespeichert oder verworfen werden. Auch Benutzer mit ausschließlich READ-Rechten können den Auftritt starten.
+
+Die Komponente verwendet ein natives modales HTML-`dialog`, über Vue Teleport direkt im Dokument. `showModal()` macht die darunterliegenden Bearbeitungsfelder inaktiv und enthält den Tastaturfokus. Die optionale Fullscreen API verwendet das innere Anzeigeelement, da ein `dialog` selbst kein zulässiges Vollbildziel ist. Vollbild braucht eine Benutzeraktion; fehlende Unterstützung oder eine Ablehnung lässt die normale bildschirmfüllende Leseansicht nutzbar. Schließen bricht offene Anfragen ab und verlässt eigenes Vollbild. Grundlagen: [HTML-Dialog](https://html.spec.whatwg.org/multipage/interactive-elements.html#the-dialog-element), [Fullscreen Standard](https://fullscreen.spec.whatwg.org/).
+
+Jeder Liedwechsel und „Neu laden“ liest die aktuelle Originaldatei mit erneuter serverseitiger Rechteprüfung. Alte Inhalte werden beim Wechsel sofort entfernt; Abbruchsignale verhindern verspätete Antworten. Fehler lassen Position, Navigation und erneutes Laden verfügbar. Während ein Lied angezeigt wird, gibt es kein Hintergrund-Polling. Bereits gelesene Inhalte verschwinden daher bei einer später entzogenen Freigabe erst beim nächsten Abruf oder Schließen. Es entsteht keine zusätzliche Offline-Kopie.
+
+`SongSheet.vue` und seine Akkordanker bleiben unverändert. Eine CSS-Variable skaliert Text, Akkorde und Überschriften gemeinsam. Nur die Schriftgrößenpräferenz (16–40 px) wird unter `songbook.performance.fontSize` lokal gespeichert; blockierter oder ungültiger Speicher fällt auf 24 px zurück. Liedtexte und Setlisten werden nicht in Local Storage geschrieben. Kopf- und Fußsteuerung bleiben beim Scrollen erreichbar. Pfeiltasten wechseln die Position, außer in Eingabefeldern und der Positionsauswahl. Die Ansicht verwendet die Nextcloud-Farben und unterstützt schmale Bildschirme.
+
 ## Weitere Phasen
 
-Phase 5: Tablet-/Auftrittsmodus. Phase 6: Freigabetests, Sicherheitsprüfung und Store-Veröffentlichung. PWA und echte Offline-Synchronisation bleiben spätere Funktionen.
+Phase 5: abschließende Prüfungen auf physischen Tablets. Phase 6: Freigabetests, Sicherheitsprüfung und Store-Veröffentlichung. PWA und echte Offline-Synchronisation bleiben spätere Funktionen.
 
 Verwendete öffentliche OCP-Schnittstellen wurden gegen die installierten Nextcloud-35-Quellen und OCP-35-Testtypen geprüft. Offizielle Grundlagen: [Dateisystem](https://docs.nextcloud.com/server/stable/developer_manual/basics/storage/filesystem.html), [Migrationen](https://docs.nextcloud.com/server/stable/developer_manual/basics/storage/migrations.html), [Datenbank](https://docs.nextcloud.com/server/stable/developer_manual/basics/storage/database.html). Tatsächliche Tests und Grenzen: [VALIDATION.md](VALIDATION.md).

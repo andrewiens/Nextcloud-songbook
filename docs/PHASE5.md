@@ -1,0 +1,28 @@
+# Phase 5: Tablet- und Auftrittsmodus
+
+## Starten und bedienen
+
+1. In Songbook die Bibliothek und **Setlisten** wählen.
+2. Eine gespeicherte Setliste mit mindestens einem Lied öffnen. Falls nötig Änderungen speichern oder über „Aktuellen Stand laden“ verwerfen.
+3. Optional eine bestimmte Liedposition in der Vorschau auswählen.
+4. **Auftritt starten** öffnet diese Position in einer großen Leseansicht. Ohne Auswahl beginnt sie beim ersten Lied.
+5. **Zurück** und **Weiter** wechseln die Position; am Computer funktionieren auch die Pfeiltasten links/rechts. „Position wählen“ springt direkt zu einer beliebigen Position. Die Anzeige „Position 2 / 8“ zeigt den Fortschritt.
+6. **A− / A+** ändern die Schriftgröße von 16 bis 40 Pixeln. Diese Einstellung bleibt in diesem Browser gespeichert. Text und Akkorde skalieren zusammen; ihre Zuordnung bleibt erhalten.
+7. **Vollbild** blendet zusätzlich die Browseroberfläche aus, sofern der Browser diese Funktion erlaubt. Andernfalls bleibt die große Leseansicht verfügbar.
+8. **Auftritt beenden** kehrt zur Setliste zurück. Escape verlässt je nach Browser zunächst dessen Vollbild und anschließend die Auftrittsansicht.
+
+Die Ansicht enthält keine Bearbeitungsfelder; die dahinterliegenden Editoren sind währenddessen nicht bedienbar. Auch Mitglieder mit reinen Leserechten können sie verwenden. Notizen gehören zur jeweiligen Position, sodass dasselbe Lied beispielsweise am Anfang und als Zugabe unterschiedliche Hinweise anzeigen kann.
+
+## Datenstand und Verbindung
+
+Die Reihenfolge und Notizen werden beim Start erneut geladen und bleiben während des Auftritts stabil. Änderungen anderer Mitglieder an der Setliste erscheinen beim nächsten Start. Jeder Liedwechsel und **Neu laden** holt dagegen die aktuelle Originaldatei. Der Scrollbereich beginnt danach wieder oben. Es gibt keine automatische Aktualisierung mitten im angezeigten Lied.
+
+Die App benötigt eine Verbindung zur Nextcloud. Bei Ladefehlern oder fehlenden Rechten wird kein vorheriges Lied als Ersatz angezeigt. Du kannst erneut laden oder zur nächsten Position wechseln. Bereits angezeigte Inhalte werden bei einem späteren Rechteentzug nicht aus der Ferne aus dem Browser entfernt; die nächste Serveranfrage prüft die Rechte erneut.
+
+Gespeichert wird nur die Schriftgrößenpräferenz. Es gibt keinen Offline-Modus, keine PWA-Installation und keine lokale Sicherung der Setliste. Browser-Vollbild und Schriftvergrößerung sind keine Offline-Funktionen.
+
+## Geräte und Prüfstand
+
+Die Ansicht passt Kopfzeile, Navigation und Liedblatt an Desktop-, Tablet- und Smartphone-Breiten an. Lange Liedzeilen brechen zwischen Wörtern um; Akkorde bleiben an ihrem Textanker. Extrem lange einzelne Wörter und Tabulaturen können innerhalb ihrer Zeile horizontal gescrollt werden.
+
+Die durchgeführten Browsergrößen und Messergebnisse stehen in [VALIDATION.md](VALIDATION.md). Eine Prüfung in einem verkleinerten Desktop-Browser ersetzt keine Tests auf echten iPads oder Android-Tablets. Diese Geräteprüfung und die anschließende Produktionsfreigabe stehen noch aus.

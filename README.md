@@ -1,8 +1,8 @@
 # Songbook
 
-Native Nextcloud-App zur gemeinsamen Liedverwaltung einer Band. **Phase 4** ergänzt gemeinsame Setlisten mit Liedreferenzen, Drag-and-drop, Notizen pro Position und Konflikterkennung. Der ChordPro-Editor stellt Akkorde präzise über dem Text dar. Bibliotheken und Setlisten verwenden die tatsächlichen Nextcloud-Freigaberechte.
+Native Nextcloud-App zur gemeinsamen Liedverwaltung einer Band. Gemeinsame Setlisten bieten Liedreferenzen, Drag-and-drop, Notizen pro Position und Konflikterkennung. **Phase 5** ergänzt einen Auftrittsmodus mit großer Leseansicht, einstellbarer Schriftgröße, Touch-Navigation und optionalem Browser-Vollbild. Der ChordPro-Editor stellt Akkorde präzise über dem Text dar. Bibliotheken und Setlisten verwenden die tatsächlichen Nextcloud-Freigaberechte.
 
-Zum Einstieg: [Bibliothek einrichten](docs/PHASE2.md), [Lieder bearbeiten](docs/PHASE3.md) und [Setlisten verwenden](docs/PHASE4.md). Den Code erklärt [CODE_WALKTHROUGH.md](docs/CODE_WALKTHROUGH.md) Schritt für Schritt.
+Zum Einstieg: [Bibliothek einrichten](docs/PHASE2.md), [Lieder bearbeiten](docs/PHASE3.md), [Setlisten verwenden](docs/PHASE4.md) und [Auftrittsmodus starten](docs/PHASE5.md). Den Code erklärt [CODE_WALKTHROUGH.md](docs/CODE_WALKTHROUGH.md) Schritt für Schritt.
 
 Das Entwicklungsziel ist **Nextcloud 35**. Die Versionsgrenze in `appinfo/info.xml` begrenzt die lokale Installation auf diese Hauptversion; sie ersetzt keine Freigabe für den Produktivbetrieb. Tatsächlich ausgeführte Prüfungen und verbleibende Einschränkungen stehen in [docs/VALIDATION.md](docs/VALIDATION.md).
 
@@ -146,6 +146,6 @@ Der App-Store-Zugriff bei Wolkensicher ist **keine** Zusage, dass dort dieses lo
 
 ## Nächster Schritt
 
-Phase 5 ergänzt den Tablet- und Auftrittsmodus mit Vollbild und einstellbarer Schriftgröße. Architektur und Grenzen: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Der Auftrittsmodus ist lokal nutzbar. Vor einer Gerätefreigabe folgen Prüfungen auf physischen iPads und Android-Tablets; Phase 6 umfasst weitere Integrations-, Sicherheits- und Release-Prüfungen. Architektur und Grenzen: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Die AGPL-Lizenz betrifft den App-Quellcode. Private Lieddateien, Setlisten und Nextcloud-Daten gehören nicht in dieses Repository.

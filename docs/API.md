@@ -1,4 +1,6 @@
-# OCS-API v1 – Phase 4
+# OCS-API v1 – Phase 5
+
+Der Auftrittsmodus verwendet ausschließlich die bestehenden lesenden Endpunkte für Setlisten und Lieder. Phase 5 ergänzt keine schreibenden Endpunkte oder Datenbanktabellen.
 
 Basis: `/ocs/v2.php/apps/songbook/api/v1/`. Alle Endpunkte erfordern Nextcloud-Authentifizierung. Browser verwenden `@nextcloud/axios` für den Request-Token und `@nextcloud/router` für das Installations-Unterverzeichnis. `NoAdminRequired` erlaubt gewöhnliche Benutzer; kein API-Endpunkt deaktiviert CSRF. Nur die navigierbare HTML-Seite trägt `NoCSRFRequired`.
 

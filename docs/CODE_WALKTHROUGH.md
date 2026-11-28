@@ -44,3 +44,12 @@ Der wichtigste Zusammenhang: Die ChordPro-Datei ist das Original. Der Datenbanki
 6. `setlistApi.ts` validiert Antworten, einschließlich eindeutiger Eintrags-IDs und lückenloser Positionen. `Setlists.vue` verwaltet den Entwurf, Drag-and-drop, Pfeilschaltflächen und Notizen. Erst „Setliste speichern“ schreibt den gemeinsamen Stand.
 7. Das Liedblatt liest die Originaldatei über die bestehende Song-API und verwendet `SongSheet.vue`. Es existiert kein zweiter Parser und keine zweite Liedkopie. Beim Sortieren bleibt die geöffnete Position über ihren lokalen Schlüssel ausgewählt.
 8. `DraftGuard.vue` schützt das Verlassen eines ungespeicherten Setlistenentwurfs ebenso wie beim Editor. Konflikte verändern den lokalen Entwurf nicht.
+
+## Phase 5: Von der Setliste zur Auftrittsansicht
+
+1. `Setlists.vue` erlaubt „Auftritt starten“, sobald eine gespeicherte, unveränderte Setliste mit Liedern geöffnet ist. Die ausgewählte Eintrags-ID wird an `PerformanceView.vue` übergeben.
+2. `PerformanceView.vue` lädt den gespeicherten Stand erneut und öffnet einen modalen HTML-Dialog. Dadurch bleiben die darunterliegenden Bearbeitungsfelder inaktiv. Die Ansicht selbst hat keine Schreibfunktion.
+3. `index` bezeichnet die aktuelle Position, `current` berechnet daraus Liedreferenz und Notiz. Vor-/Zurück-Schaltflächen, Positionsauswahl und Pfeiltasten rufen dieselbe Ladefunktion auf.
+4. `showSong()` bricht die vorige Anfrage ab, entfernt das vorige Liedblatt und lädt die neue Originaldatei. Nur die jüngste noch gültige Antwort darf angezeigt werden. Ein Fehler erhält Navigation und Wiederholungsmöglichkeit.
+5. Die vorhandene `SongSheet.vue` rendert den Text. `--songbook-stage-font` verändert seine Größe; Akkord und zugehöriger Text bleiben in derselben Rasterspalte. Local Storage enthält nur diese Schriftgrößenpräferenz.
+6. Die Fullscreen API erweitert auf Wunsch den inneren Anzeigebereich auf den Bildschirm. Ohne Unterstützung oder nach Ablehnung bleibt der Dialog nutzbar. Beim Beenden werden offene Anfragen abgebrochen, eigenes Vollbild verlassen und der Dialog geschlossen.
