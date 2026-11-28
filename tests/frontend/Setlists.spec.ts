@@ -5,9 +5,11 @@ import Setlists from '../../src/components/Setlists.vue'
 import { createSetlist, deleteSetlist, listSetlists, openSetlist, saveSetlist, type Setlist } from '../../src/services/setlistApi'
 import { LibraryApiError, listSongs, openSong } from '../../src/services/libraryApi'
 import { leaveRequested, resolveLeave, unsavedChanges } from '../../src/state/editor'
+import { openSharedSetlist, openSharedSong, saveSharedSetlist } from '../../src/services/shareApi'
 
 vi.mock('../../src/services/setlistApi', () => ({ createSetlist: vi.fn(), deleteSetlist: vi.fn(), listSetlists: vi.fn(), openSetlist: vi.fn(), saveSetlist: vi.fn() }))
 vi.mock('../../src/services/libraryApi', async original => ({ ...await original<object>(), listSongs: vi.fn(), openSong: vi.fn() }))
+vi.mock('../../src/services/shareApi', () => ({ openSharedSetlist: vi.fn(), openSharedSong: vi.fn(), saveSharedSetlist: vi.fn() }))
 vi.mock('../../src/components/PerformanceView.vue', () => ({ default: { template: '<div data-performance>Auftrittsansicht</div>' } }))
 vi.mock('@nextcloud/vue/components/NcButton', () => ({ default: { template: '<button><slot /></button>' } }))
 vi.mock('@nextcloud/vue/components/NcDialog', () => ({ default: { template: '<div role="dialog"><slot /><slot name="actions" /></div>' } }))
@@ -31,6 +33,27 @@ beforeEach(() => {
 afterEach(() => { wrapper?.unmount(); resolveLeave(false) })
 
 describe('shared setlists', () => {
+  it('opens guest read links without private APIs or management controls', async () => {
+    vi.mocked(openSharedSetlist).mockResolvedValue({ ...setlist, canEdit: false, canShare: false })
+    vi.mocked(openSharedSong).mockResolvedValue({ ...song, content: '[G]Gast', revision: 'a'.repeat(64), canEdit: false })
+    wrapper = mount(Setlists, { props: { publicToken: 'a'.repeat(64) } }); await flushPromises()
+    expect(listSetlists).not.toHaveBeenCalled(); expect(listSongs).not.toHaveBeenCalled()
+    for (const label of ['Setliste teilen', 'Setliste löschen', 'Alle Setlisten', 'Setliste speichern']) expect(wrapper.text()).not.toContain(label)
+    await wrapper.get('.songbook-setlist-title').trigger('click'); await flushPromises()
+    expect(openSharedSong).toHaveBeenCalledWith('a'.repeat(64), 7, expect.any(AbortSignal))
+    expect(openSong).not.toHaveBeenCalled()
+  })
+  it('saves guest drafts through the scoped API and only offers included songs', async () => {
+    vi.mocked(openSharedSetlist).mockResolvedValue({ ...setlist, canShare: false })
+    vi.mocked(saveSharedSetlist).mockResolvedValue({ ...setlist, revision: 4 })
+    wrapper = mount(Setlists, { props: { publicToken: 'a'.repeat(64) } }); await flushPromises()
+    expect(listSongs).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('Enthaltenes Lied wiederholen')
+    await wrapper.get('#setlist-name').setValue('Gast'); await click('Setliste speichern')
+    expect(saveSharedSetlist).toHaveBeenCalledWith('a'.repeat(64), 3, 'Gast', expect.any(Array))
+    expect(saveSetlist).not.toHaveBeenCalled()
+    expect(unsavedChanges.value).toBe(false)
+  })
   it('starts the performance view for readers and requires saved drafts', async () => {
     vi.mocked(openSetlist).mockResolvedValue({ ...setlist, canEdit: false })
     await open(); await click('Auftritt starten')

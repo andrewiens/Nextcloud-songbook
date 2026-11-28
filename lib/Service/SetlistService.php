@@ -58,7 +58,7 @@ final class SetlistService {
 			}
 			$items[] = ['id' => (int)$item['id'], 'songId' => $songId, 'position' => (int)$item['position'], 'notes' => $item['notes'], 'song' => $metadata[$songId]];
 		}
-		return ['setlist' => $this->describe($row) + ['canEdit' => (bool)$folder->isUpdateable(), 'items' => $items]];
+		return ['setlist' => $this->describe($row) + ['canEdit' => (bool)$folder->isUpdateable(), 'canShare' => (bool)$folder->isShareable(), 'items' => $items]];
 	}
 
 	private function songInLibrary(int $songId, int $libraryId): array {

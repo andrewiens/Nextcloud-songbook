@@ -4,9 +4,11 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import PerformanceView from '../../src/components/PerformanceView.vue'
 import { LibraryApiError, openSong } from '../../src/services/libraryApi'
 import { openSetlist, type Setlist } from '../../src/services/setlistApi'
+import { openSharedSetlist, openSharedSong } from '../../src/services/shareApi'
 
 vi.mock('../../src/services/libraryApi', async original => ({ ...await original<object>(), openSong: vi.fn() }))
 vi.mock('../../src/services/setlistApi', () => ({ openSetlist: vi.fn() }))
+vi.mock('../../src/services/shareApi', () => ({ openSharedSetlist: vi.fn(), openSharedSong: vi.fn() }))
 vi.mock('@nextcloud/vue/components/NcButton', () => ({ default: { template: '<button><slot /></button>' } }))
 const song = { id: 7, fileId: 70, title: 'Abendklang', filename: 'test.cho', artist: 'Testband', key: 'G', version: 'v1', content: '[G]Test', revision: 'a'.repeat(64), canEdit: false }
 const setlist: Setlist = { id: 1, libraryId: 2, name: 'Freitag', revision: 3, createdAt: 1, updatedAt: 2, canEdit: false, items: [
@@ -41,6 +43,20 @@ beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); fullElement = null;
 afterEach(() => { wrapper?.unmount(); vi.restoreAllMocks(); document.body.innerHTML = '' })
 
 describe('performance reading view', () => {
+  it('uses the anonymous link grant for the setlist and each fresh song load', async () => {
+    const token = 'a'.repeat(64)
+    vi.mocked(openSharedSetlist).mockResolvedValue(setlist)
+    vi.mocked(openSharedSong).mockResolvedValue(song)
+    wrapper = mount(PerformanceView, { attachTo: document.body, props: { setlistId: 1, startItemId: 11, publicToken: token } }); await flushPromises()
+    expect(openSharedSetlist).toHaveBeenCalledWith(token, expect.any(AbortSignal))
+    expect(openSharedSong).toHaveBeenCalledWith(token, 7, expect.any(AbortSignal))
+    expect(openSetlist).not.toHaveBeenCalled(); expect(openSong).not.toHaveBeenCalled()
+    expect(document.body.textContent).toContain('Position 2 / 2')
+    vi.mocked(openSharedSong).mockRejectedValue(new LibraryApiError(404))
+    await click('Vorheriges Lied')
+    expect(document.querySelector('.songbook-sheet')).toBeNull()
+    expect(document.body.textContent).toContain('nicht mehr verfügbar')
+  })
   it('loads the saved setlist and selected occurrence for a reader without editing controls', async () => {
     await open(11)
     expect(openSetlist).toHaveBeenCalledWith(1, expect.any(AbortSignal))

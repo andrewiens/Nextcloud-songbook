@@ -5,12 +5,14 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import SongSheet from './SongSheet.vue'
 import PerformanceView from './PerformanceView.vue'
+import SetlistShareDialog from './SetlistShareDialog.vue'
+import { openSharedSetlist, openSharedSong, saveSharedSetlist } from '../services/shareApi'
 import { LibraryApiError, listSongs, openSong, type Library, type Song, type SongContent } from '../services/libraryApi'
 import { createSetlist, deleteSetlist, listSetlists, openSetlist, saveSetlist, type ItemInput, type Setlist, type SetlistSummary } from '../services/setlistApi'
 import { mayLeaveEditor, savingSong, unsavedChanges } from '../state/editor'
 
 interface DraftItem extends ItemInput { clientKey: number; song: Song | null }
-const props = defineProps<{ library: Library }>()
+const props = defineProps<{ library?: Library; publicToken?: string }>()
 const lists = ref<SetlistSummary[]>([])
 const canCreate = ref(false)
 const selected = ref<Setlist>()
@@ -24,6 +26,7 @@ const error = ref('')
 const notice = ref('')
 const confirmDelete = ref(false)
 const performing = ref(false)
+const sharing = ref(false)
 const choices = ref<Song[]>([])
 const choicesLoading = ref(false)
 const choicesError = ref('')
@@ -71,6 +74,8 @@ function accept(setlist: Setlist): void {
   unsavedChanges.value = false
 }
 async function loadLists(): Promise<void> {
+  if (props.publicToken) { await open(0); return }
+  if (!props.library) return
   if (!await mayLeaveEditor()) return
   request?.abort(); choicesRequest?.abort(); stopPreview()
   const current = request = new AbortController()
@@ -82,6 +87,11 @@ async function loadLists(): Promise<void> {
   finally { if (!current.signal.aborted) loading.value = false }
 }
 async function loadChoices(): Promise<void> {
+  if (props.publicToken) {
+    choices.value = [...new Map((selected.value?.items ?? []).flatMap(item => item.song ? [[item.songId, item.song] as const] : [])).values()]
+    return
+  }
+  if (!props.library) return
   choicesRequest?.abort()
   const current = choicesRequest = new AbortController()
   choices.value = []; choicesLoading.value = true; choicesError.value = ''
@@ -97,7 +107,7 @@ async function open(id: number): Promise<void> {
   const current = request = new AbortController()
   loading.value = true; error.value = ''; notice.value = ''; selected.value = undefined
   try {
-    const result = await openSetlist(id, current.signal)
+    const result = props.publicToken ? await openSharedSetlist(props.publicToken, current.signal) : await openSetlist(id, current.signal)
     if (current.signal.aborted) return
     accept(result)
     if (result.canEdit) void loadChoices()
@@ -105,7 +115,7 @@ async function open(id: number): Promise<void> {
   finally { if (!current.signal.aborted) loading.value = false }
 }
 async function create(): Promise<void> {
-  if (busy.value || !newName.value.trim()) return
+  if (!props.library || props.publicToken || busy.value || !newName.value.trim()) return
   busy.value = true; error.value = ''
   try { accept(await createSetlist(props.library.id, newName.value)); newName.value = ''; void loadChoices() }
   catch (cause) { error.value = failure(cause) }
@@ -114,12 +124,17 @@ async function create(): Promise<void> {
 async function save(): Promise<void> {
   if (!selected.value || !editable.value || !dirty.value) return
   busy.value = true; error.value = ''; notice.value = ''
-  try { accept(await saveSetlist(selected.value.id, selected.value.revision, name.value, inputItems.value)); notice.value = 'Setliste gespeichert.' }
+  try {
+    accept(props.publicToken ? await saveSharedSetlist(props.publicToken, selected.value.revision, name.value, inputItems.value)
+      : await saveSetlist(selected.value.id, selected.value.revision, name.value, inputItems.value))
+    if (props.publicToken) void loadChoices()
+    notice.value = 'Setliste gespeichert.'
+  }
   catch (cause) { error.value = failure(cause) }
   finally { busy.value = false }
 }
 async function removeSetlist(): Promise<void> {
-  if (!selected.value || !editable.value) return
+  if (props.publicToken || !selected.value || !editable.value) return
   busy.value = true; confirmDelete.value = false; error.value = ''
   try {
     await deleteSetlist(selected.value.id, selected.value.revision)
@@ -179,7 +194,7 @@ async function showSong(index: number): Promise<void> {
   previewPanel.value?.scrollIntoView?.({ block: 'start' })
   try {
     if (!item.song) { previewError.value = 'Dieses Lied ist nicht mehr verfügbar. Lade die Setliste neu, wenn die Datei wiederhergestellt wurde.'; return }
-    const song = await openSong(item.songId, current.signal)
+    const song = props.publicToken ? await openSharedSong(props.publicToken, item.songId, current.signal) : await openSong(item.songId, current.signal)
     if (!current.signal.aborted) preview.value = song
   } catch { if (!current.signal.aborted) previewError.value = 'Das Lied kann momentan nicht geöffnet werden. Prüfe die Datei und deine Berechtigung.' }
   finally {
@@ -250,11 +265,11 @@ onBeforeUnmount(() => { request?.abort(); choicesRequest?.abort(); previewReques
           Setlisten neu laden
         </NcButton>
       </div>
-      <p v-if="!lists.length && !error">
+      <p v-if="!publicToken && !lists.length && !error">
         Noch keine Setlisten in dieser Bibliothek.
       </p>
       <p
-        v-if="!canCreate && !error"
+        v-if="!publicToken && !canCreate && !error"
         class="songbook-muted"
       >
         Du kannst die gemeinsamen Setlisten ansehen. Zum Bearbeiten benötigst du die Änderungsberechtigung für den Bibliotheksordner.
@@ -275,7 +290,20 @@ onBeforeUnmount(() => { request?.abort(); choicesRequest?.abort(); previewReques
       </ul>
     </template>
     <template v-else>
+      <p
+        v-if="publicToken"
+        class="songbook-muted"
+      >
+        {{ selected.canEdit ? 'Dieser Link erlaubt das Bearbeiten von Name, Reihenfolge und Notizen sowie das Entfernen und Wiederholen enthaltener Lieder. Weitere Lieder fügt ein Bandmitglied in Nextcloud hinzu.' : 'Dieser Link erlaubt das Ansehen der Setliste und den Auftrittsmodus.' }}
+      </p>
       <div class="songbook-toolbar">
+        <NcButton
+          v-if="!publicToken && selected.canShare"
+          :disabled="busy || dirty"
+          @click="sharing = true"
+        >
+          Setliste teilen
+        </NcButton>
         <NcButton
           :disabled="busy || dirty || !items.length"
           @click="startPerformance"
@@ -283,6 +311,7 @@ onBeforeUnmount(() => { request?.abort(); choicesRequest?.abort(); previewReques
           Auftritt starten
         </NcButton>
         <NcButton
+          v-if="!publicToken"
           :disabled="busy"
           @click="loadLists"
         >
@@ -303,13 +332,18 @@ onBeforeUnmount(() => { request?.abort(); choicesRequest?.abort(); previewReques
           Setliste speichern
         </NcButton>
         <NcButton
-          v-if="selected.canEdit"
+          v-if="selected.canEdit && !publicToken"
           :disabled="!editable"
           @click="confirmDelete = true"
         >
           Setliste löschen
         </NcButton>
       </div>
+      <SetlistShareDialog
+        v-if="sharing && !publicToken"
+        :setlist-id="selected.id"
+        @close="sharing = false"
+      />
       <p
         v-if="dirty"
         class="songbook-muted"
@@ -320,6 +354,7 @@ onBeforeUnmount(() => { request?.abort(); choicesRequest?.abort(); previewReques
         v-if="performing"
         :setlist-id="selected.id"
         :start-item-id="activeItem?.id"
+        :public-token="publicToken"
         @close="performing = false"
       />
       <label
@@ -441,9 +476,9 @@ onBeforeUnmount(() => { request?.abort(); choicesRequest?.abort(); previewReques
         <aside
           v-if="selected.canEdit"
           class="songbook-setlist-picker"
-          aria-label="Lieder hinzufügen"
+          :aria-label="publicToken ? 'Enthaltenes Lied wiederholen' : 'Lieder hinzufügen'"
         >
-          <h3>Lieder hinzufügen</h3>
+          <h3>{{ publicToken ? 'Enthaltenes Lied wiederholen' : 'Lieder hinzufügen' }}</h3>
           <p class="songbook-muted">
             Ein Lied kann mehrfach vorkommen. Jede Position hat eine eigene Notiz.
           </p>

@@ -34,7 +34,7 @@ function songListing(value: unknown): value is SongListing {
   return object(value) && Array.isArray(value.songs) && value.songs.every(isSong)
     && Array.isArray(value.warnings) && value.warnings.every(item => typeof item === 'string')
 }
-function songContent(value: unknown): value is { song: SongContent } {
+export function songContent(value: unknown): value is { song: SongContent } {
   return object(value) && isSong(value.song) && 'content' in value.song && typeof value.song.content === 'string'
     && 'revision' in value.song && typeof value.song.revision === 'string' && /^[a-f0-9]{64}$/u.test(value.song.revision)
     && 'canEdit' in value.song && typeof value.song.canEdit === 'boolean'

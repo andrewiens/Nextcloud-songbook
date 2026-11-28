@@ -19,6 +19,16 @@ use ReflectionMethod;
 
 /** Guard against accidentally opening routes while extending the app. HTTP tests verify enforcement. */
 final class SecurityAttributesTest extends TestCase {
+	public function testPublicShareWritesKeepCsrfAndManagementRequiresLogin(): void {
+		$method = new ReflectionMethod(\OCA\Songbook\Controller\PublicSetlistController::class, 'update');
+		self::assertCount(1, $method->getAttributes(PublicPage::class));
+		self::assertEmpty($method->getAttributes(NoCSRFRequired::class));
+		foreach (['index', 'create', 'delete'] as $name) {
+			$method = new ReflectionMethod(\OCA\Songbook\Controller\SetlistShareController::class, $name);
+			self::assertEmpty($method->getAttributes(PublicPage::class));
+			self::assertEmpty($method->getAttributes(NoCSRFRequired::class));
+		}
+	}
 	public function testAllSetlistRoutesRequireAuthenticationAndCsrf(): void {
 		$class = new ReflectionClass(SetlistController::class);
 		self::assertEmpty($class->getAttributes(PublicPage::class));

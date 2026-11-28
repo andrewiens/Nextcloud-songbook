@@ -155,6 +155,19 @@
 
 .songbook-setlists > .songbook-preview { scroll-margin-top: 64px; }
 
+/* PublicTemplateResponse uses a flex container with a decorative page background.
+   Give the guest app its own full-width, scrolling surface and theme contrast. */
+#body-public #content.app-songbook { display: block; overflow: auto; background: var(--color-main-background); color: var(--color-main-text); }
+#body-public #songbook-app { width: 100%; min-height: 100%; }
+.songbook-public-page { padding: 24px clamp(16px, 4vw, 48px); max-width: 1300px; margin: auto; box-sizing: border-box; width: 100%; }
+.songbook-public-page > h1 { font-size: 26px; margin-bottom: 24px; }
+.songbook-share-dialog { display: flex; flex-direction: column; gap: 16px; }
+.songbook-share-dialog .songbook-field { width: 100%; max-width: none; }
+.songbook-share-link { display: flex; flex-direction: column; gap: 8px; }
+.songbook-share-list { display: flex; flex-direction: column; gap: 12px; }
+.songbook-share-list li { display: flex; gap: 12px; justify-content: space-between; align-items: center; }
+.songbook-share-list span { overflow-wrap: anywhere; min-width: 0; }
+
 /* The native modal makes the underlying editors inert and contains keyboard focus.
    A child element, not the dialog itself, is the optional Fullscreen API target. */
 dialog.songbook-performance-dialog { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; padding: 0; margin: 0; border: 0; color: var(--color-main-text); background: var(--color-main-background); }

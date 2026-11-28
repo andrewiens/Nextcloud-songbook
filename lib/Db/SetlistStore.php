@@ -90,6 +90,7 @@ class SetlistStore {
 			}
 			if ($items !== null || $delete) { $this->deleteRows('songbook_setlist_items', 'setlist_id', $id); }
 			if ($delete) {
+				$this->deleteRows('songbook_setlist_shares', 'setlist_id', $id);
 				$this->deleteRows('songbook_setlists', 'id', $id);
 			} elseif ($items !== null) {
 				foreach ($items as $position => $item) {

@@ -5,8 +5,9 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import SongSheet from './SongSheet.vue'
 import { LibraryApiError, openSong, type SongContent } from '../services/libraryApi'
 import { openSetlist, type Setlist } from '../services/setlistApi'
+import { openSharedSetlist, openSharedSong } from '../services/shareApi'
 
-const props = defineProps<{ setlistId: number; startItemId?: number }>()
+const props = defineProps<{ setlistId: number; startItemId?: number; publicToken?: string }>()
 const emit = defineEmits<{ close: [] }>()
 const dialog = ref<HTMLDialogElement>()
 const screen = ref<HTMLElement>()
@@ -49,7 +50,7 @@ async function showSong(position: number): Promise<void> {
   index.value = position; song.value = undefined; songError.value = ''; loading.value = true
   if (sheetArea.value) sheetArea.value.scrollTop = 0
   try {
-    const result = await openSong(item.songId, pending.signal)
+    const result = props.publicToken ? await openSharedSong(props.publicToken, item.songId, pending.signal) : await openSong(item.songId, pending.signal)
     if (active && !pending.signal.aborted) song.value = result
   } catch (cause) {
     if (active && !pending.signal.aborted) {
@@ -70,7 +71,7 @@ async function load(): Promise<void> {
   const pending = request = new AbortController()
   loading.value = true; listError.value = ''; song.value = undefined; setlist.value = undefined
   try {
-    const result = await openSetlist(props.setlistId, pending.signal)
+    const result = props.publicToken ? await openSharedSetlist(props.publicToken, pending.signal) : await openSetlist(props.setlistId, pending.signal)
     if (!active || pending.signal.aborted) return
     setlist.value = result
     const start = result.items.findIndex(item => item.id === props.startItemId)

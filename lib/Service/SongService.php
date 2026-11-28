@@ -135,6 +135,22 @@ final class SongService {
 		return $this->indexFile((int)$row['library_id'], $file);
 	}
 
+	/** Only called after a public setlist grant resolved this sharer's current mount. */
+	public function shared(int $id, int $libraryId, Folder $folder, bool $content = false): array {
+		$row = $this->catalog->song($id);
+		if ($row !== null && (int)$row['library_id'] === $libraryId) {
+			foreach ($folder->getById((int)$row['file_id']) as $file) {
+				if ($file instanceof File && $file->isReadable() && $file->isShareable()
+					&& (int)$file->getParent()->getId() === (int)$folder->getId() && $this->chordpro->supported($file->getName())) {
+					$result = $this->indexFile($libraryId, $file, $content);
+					if ($content) { $result['canEdit'] = false; }
+					return $result;
+				}
+			}
+		}
+		throw new ApiException('Lied nicht verfügbar.', 404);
+	}
+
 	public function update(int $id, string $content, string $revision): array {
 		[, $file] = $this->resolve($id);
 		$this->songWriter->update($file, $content, $revision);

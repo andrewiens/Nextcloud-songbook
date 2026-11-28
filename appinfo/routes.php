@@ -8,8 +8,15 @@ declare(strict_types=1);
 return [
 	'routes' => [
 		['name' => 'page#index', 'url' => '/', 'verb' => 'GET'],
+		['name' => 'publicSetlist#page', 'url' => '/s/{token}', 'verb' => 'GET'],
+		['name' => 'publicSetlist#show', 'url' => '/s/{token}/setlist', 'verb' => 'GET'],
+		['name' => 'publicSetlist#song', 'url' => '/s/{token}/songs/{songId}', 'verb' => 'GET'],
+		['name' => 'publicSetlist#update', 'url' => '/s/{token}/setlist', 'verb' => 'PUT'],
 	],
 	'ocs' => [
+		['name' => 'setlistShare#index', 'url' => '/api/v1/setlists/{id}/shares', 'verb' => 'GET'],
+		['name' => 'setlistShare#create', 'url' => '/api/v1/setlists/{id}/shares', 'verb' => 'POST'],
+		['name' => 'setlistShare#delete', 'url' => '/api/v1/setlists/{id}/shares/{shareId}', 'verb' => 'DELETE'],
 		['name' => 'setlist#index', 'url' => '/api/v1/setlists', 'verb' => 'GET'],
 		['name' => 'setlist#create', 'url' => '/api/v1/setlists', 'verb' => 'POST'],
 		['name' => 'setlist#show', 'url' => '/api/v1/setlists/{id}', 'verb' => 'GET'],
