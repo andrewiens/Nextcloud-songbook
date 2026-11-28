@@ -1,5 +1,17 @@
 # Phase 5: Tablet- und Auftrittsmodus
 
+Der vereinbarte Funktionsumfang ist am **28.11.2026** abgeschlossen. Die lokale Entwicklungsfassung `0.5.0-dev3` enthält alle Funktionen dieser Phase. Die getrennte Freigabe auf physischen Zielgeräten und die Veröffentlichung gehören zur anschließenden Test-/Releasephase.
+
+| Anforderung | Umsetzung |
+| --- | --- |
+| Responsives Layout | Desktop, Laptop, Tablet-Hoch-/Querformat und Smartphone; fester Kopf-/Fußbereich, scrollbares Liedblatt |
+| Vollbildanzeige | Bildschirmfüllender Lesedialog und optionale Browser-Fullscreen-API mit Fehler-/Fallbackanzeige |
+| Liednavigation | Vorheriges/nächstes Lied, direkte Positionswahl, Pfeiltasten und aktuelle Position |
+| Schriftgröße | 16–40 px, browserbezogene Präferenz, weiterhin korrekt verankerte Akkorde |
+| Touch-Bedienung | Schaltflächen mindestens 48 × 48 px, ohne erforderliche Hover-Aktionen |
+| Schutz vor Bearbeitung | Reine Leseansicht, Hintergrundeditoren inaktiv, Start nur mit gespeichertem Setlistenstand |
+| Online-Fehlerfälle | Aktuelle Rechteprüfung je Abruf, klarer Fehler statt veralteter Liedanzeige, erneutes Laden und Überspringen |
+
 ## Starten und bedienen
 
 1. In Songbook die Bibliothek und **Setlisten** wählen.
@@ -25,4 +37,4 @@ Gespeichert wird nur die Schriftgrößenpräferenz. Es gibt keinen Offline-Modus
 
 Die Ansicht passt Kopfzeile, Navigation und Liedblatt an Desktop-, Tablet- und Smartphone-Breiten an. Lange Liedzeilen brechen zwischen Wörtern um; Akkorde bleiben an ihrem Textanker. Extrem lange einzelne Wörter und Tabulaturen können innerhalb ihrer Zeile horizontal gescrollt werden.
 
-Die durchgeführten Browsergrößen und Messergebnisse stehen in [VALIDATION.md](VALIDATION.md). Eine Prüfung in einem verkleinerten Desktop-Browser ersetzt keine Tests auf echten iPads oder Android-Tablets. Diese Geräteprüfung und die anschließende Produktionsfreigabe stehen noch aus.
+Die durchgeführten Browsergrößen und Messergebnisse stehen in [VALIDATION.md](VALIDATION.md). Eine Prüfung in einem verkleinerten Desktop-Browser ersetzt keine Tests auf echten iPads oder Android-Tablets. Diese Geräteprüfung einschließlich dauerhaftem Browser-Vollbild und die Produktionsfreigabe stehen für Phase 6 noch aus.

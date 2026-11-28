@@ -146,6 +146,6 @@ Der App-Store-Zugriff bei Wolkensicher ist **keine** Zusage, dass dort dieses lo
 
 ## Nächster Schritt
 
-Der Auftrittsmodus ist lokal nutzbar. Vor einer Gerätefreigabe folgen Prüfungen auf physischen iPads und Android-Tablets; Phase 6 umfasst weitere Integrations-, Sicherheits- und Release-Prüfungen. Architektur und Grenzen: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Der Funktionsumfang von **Phase 5 ist abgeschlossen** und lokal nutzbar. Phase 6 umfasst die Gerätefreigabe auf physischen iPads/Android-Tablets sowie weitere Integrations-, Sicherheits- und Release-Prüfungen. Architektur und Grenzen: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Die AGPL-Lizenz betrifft den App-Quellcode. Private Lieddateien, Setlisten und Nextcloud-Daten gehören nicht in dieses Repository.

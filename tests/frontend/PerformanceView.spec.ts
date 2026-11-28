@@ -38,7 +38,7 @@ async function open(startItemId?: number): Promise<void> {
   await flushPromises()
 }
 beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); fullElement = null; fullscreenAvailable = true; vi.mocked(openSetlist).mockResolvedValue(setlist); vi.mocked(openSong).mockResolvedValue(song) })
-afterEach(() => { wrapper?.unmount(); document.body.innerHTML = '' })
+afterEach(() => { wrapper?.unmount(); vi.restoreAllMocks(); document.body.innerHTML = '' })
 
 describe('performance reading view', () => {
   it('loads the saved setlist and selected occurrence for a reader without editing controls', async () => {
@@ -93,6 +93,48 @@ describe('performance reading view', () => {
     expect(localStorage.length).toBe(1)
     for (let i = 0; i < 16; i++) await click('Schrift verkleinern')
     expect(document.querySelector('output')!.textContent).toBe('16 px')
+    wrapper.unmount(); await open()
+    expect(document.querySelector('output')!.textContent).toBe('16 px')
+  })
+  it('keeps reading and font controls usable when preference storage is blocked', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new DOMException('Blocked', 'SecurityError') })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('Blocked', 'SecurityError') })
+    await open()
+    expect(document.querySelector('output')!.textContent).toBe('24 px')
+    await click('Schrift vergrößern')
+    expect(document.querySelector('output')!.textContent).toBe('26 px')
+    expect(document.querySelector('.songbook-sheet')).not.toBeNull()
+  })
+  it('retries a failed setlist request and handles a now empty list', async () => {
+    vi.mocked(openSetlist).mockRejectedValueOnce(new Error('Offline'))
+    await open()
+    expect(document.querySelector('.songbook-sheet')).toBeNull()
+    vi.mocked(openSetlist).mockResolvedValueOnce({ ...setlist, items: [] })
+    await click('Setliste erneut laden')
+    expect(document.body.textContent).toContain('noch keine Lieder')
+    expect(document.querySelector<HTMLButtonElement>('[aria-label="Nächstes Lied"]')!.disabled).toBe(true)
+    expect(openSong).not.toHaveBeenCalled()
+  })
+  it('recovers from a connection failure without showing the preceding song', async () => {
+    await open()
+    vi.mocked(openSong).mockRejectedValueOnce(new Error('Network unavailable'))
+    await click('Nächstes Lied')
+    expect(document.querySelector('.songbook-sheet')).toBeNull()
+    expect(document.body.textContent).toContain('Prüfe deine Verbindung')
+    await click('Lied neu laden')
+    expect(document.querySelector('.songbook-sheet')).not.toBeNull()
+    expect(document.querySelector('.songbook-error')).toBeNull()
+  })
+  it('aborts an unfinished setlist load when the reading view closes', async () => {
+    let finish!: (value: Setlist) => void
+    vi.mocked(openSetlist).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    await open()
+    const signal = vi.mocked(openSetlist).mock.calls[0]![1]!
+    await click('Auftritt beenden')
+    expect(signal.aborted).toBe(true)
+    wrapper.unmount(); finish(setlist); await flushPromises()
+    expect(openSong).not.toHaveBeenCalled()
+    expect(document.querySelector('dialog')).toBeNull()
   })
   it('enters and exits native fullscreen and keeps the reader usable on rejection', async () => {
     await open(); await click('Vollbild')
