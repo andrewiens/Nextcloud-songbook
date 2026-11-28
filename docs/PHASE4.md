@@ -18,6 +18,8 @@ Songbook 0.4.0-dev4 ergänzt die gemeinsame Setlistenverwaltung. Die vorhandenen
 
 Alle Mitglieder mit Leserechten am verbundenen Nextcloud-Ordner sehen dieselben Setlisten. Bearbeitung, Neuerstellung und Löschen benötigen zusätzlich UPDATE am Bibliotheksordner. CREATE ist dafür nicht erforderlich. Freigaben werden weiterhin in Nextcloud Files verwaltet.
 
+Ab 0.5.1 können einzelne Setlisten zusätzlich mit **Setliste teilen** ohne Anmeldung freigegeben werden. Berechtigungen, Ablauf, Widerruf und Tablet-Zugriff beschreibt [SHARING.md](SHARING.md).
+
 Setlisten speichern Song-IDs, keine Kopien. Nach einer Liedänderung wird beim nächsten Öffnen oder mit **Lied neu laden** die aktuelle Datei angezeigt. Es gibt keine automatische Aktualisierung eines bereits geöffneten Liedblatts während des Spielens.
 
 Wird eine Datei gelöscht, aus dem Bibliotheksordner verschoben oder unlesbar, bleibt ihre Position als **Lied nicht verfügbar** erhalten. Reihenfolge und Notizen gehen dadurch nicht verloren. Die Position kann entfernt werden; nach Wiederherstellung mit derselben Datei-ID hilft **Aktuellen Stand laden**. Eine neu angelegte Ersatzdatei mit neuer ID muss neu hinzugefügt werden.

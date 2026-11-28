@@ -52,6 +52,14 @@ Jeder Liedwechsel und „Neu laden“ liest die aktuelle Originaldatei mit erneu
 
 `SongSheet.vue` und seine Akkordanker bleiben unverändert. Eine CSS-Variable skaliert Text, Akkorde und Überschriften gemeinsam. Nur die Schriftgrößenpräferenz (16–40 px) wird unter `songbook.performance.fontSize` lokal gespeichert; blockierter oder ungültiger Speicher fällt auf 24 px zurück. Liedtexte und Setlisten werden nicht in Local Storage geschrieben. Kopf- und Fußsteuerung bleiben beim Scrollen erreichbar. Pfeiltasten wechseln die Position, außer in Eingabefeldern und der Positionsauswahl. Die Ansicht verwendet die Nextcloud-Farben und unterstützt schmale Bildschirme.
 
+## Öffentliche Setlisten-Links
+
+`SetlistShareService` verwaltet anonyme, widerrufbare Lese- und Bearbeitungslinks für genau eine Setliste. `SetlistShareStore` speichert ausschließlich SHA-256-Tokenhashes und Freigabe-Metadaten. `PublicSetlistController` erbt von Nextclouds `PublicShareController`; `PublicTemplateResponse` lädt dieselben lokalen App-Assets. Private OCS-Endpunkte verwalten eigene Links; öffentliche JSON-Routen verwenden den Token als eingeschränkte Zugriffsberechtigung. Öffentliches PUT bleibt CSRF-geschützt und übernimmt die bestehende revisionierte Schreibtransaktion.
+
+Jeder öffentliche Abruf prüft den aktiven Ersteller, Nextclouds Freigaberichtlinien, Ablauf und dessen aktuellen Bibliotheks-Mount. READ + SHARE sind erforderlich, bei Bearbeitungslinks zusätzlich UPDATE. Die globale Benutzersitzung wird nicht verändert. `SongService::shared()` darf erst nach dieser Prüfung aufgerufen werden: Sie verlangt die passende Bibliotheks-ID, ein direkt enthaltenes lesbares/teilbares File und liefert keine Lied-Schreibberechtigung. Die Song-ID muss in der aktuellen Setliste enthalten sein. Gastbearbeitung kann vorhandene Positionen ändern, entfernen und enthaltene Lieder wiederholen, aber keine beliebigen Bibliothekslieder ergänzen.
+
+`main.ts` wählt anhand des serverseitig ausgegebenen Tokenattributs `PublicSetlistApp.vue`. `Setlists.vue` und `PerformanceView.vue` verwenden für Gäste die validierte öffentliche API aus `shareApi.ts`. Private Bibliotheksabfragen und Verwaltungsaktionen stehen dort nicht zur Verfügung. Die öffentliche Seite besitzt eine eigene scrollbare Oberfläche innerhalb des Nextcloud-Templates. Die Akkorddarstellung bleibt unverändert. Bedienung, Richtlinien und Endpunkte: [SHARING.md](SHARING.md).
+
 ## Weitere Phasen
 
 Der Funktionsumfang von Phase 5 ist abgeschlossen. Phase 6 umfasst Geräte- und Freigabetests, Sicherheitsprüfung und Store-Veröffentlichung. PWA und echte Offline-Synchronisation bleiben spätere Funktionen.

@@ -2,7 +2,9 @@
 
 Native Nextcloud-App zur gemeinsamen Liedverwaltung einer Band. Gemeinsame Setlisten bieten Liedreferenzen, Drag-and-drop, Notizen pro Position und Konflikterkennung. **Phase 5** ergänzt einen Auftrittsmodus mit großer Leseansicht, einstellbarer Schriftgröße, Touch-Navigation und optionalem Browser-Vollbild. Der ChordPro-Editor stellt Akkorde präzise über dem Text dar. Bibliotheken und Setlisten verwenden die tatsächlichen Nextcloud-Freigaberechte.
 
-Zum Einstieg: [Bibliothek einrichten](docs/PHASE2.md), [Lieder bearbeiten](docs/PHASE3.md), [Setlisten verwenden](docs/PHASE4.md) und [Auftrittsmodus starten](docs/PHASE5.md). Den Code erklärt [CODE_WALKTHROUGH.md](docs/CODE_WALKTHROUGH.md) Schritt für Schritt.
+Mit **Setliste teilen** lassen sich Links zum Ansehen auf dem Tablet oder zum Bearbeiten erstellen – ohne Anmeldung, mit Ablaufdatum und Widerruf. Geteilt werden die gewählte Liste und ihre enthaltenen Lieder.
+
+Zum Einstieg: [Bibliothek einrichten](docs/PHASE2.md), [Lieder bearbeiten](docs/PHASE3.md), [Setlisten verwenden](docs/PHASE4.md), [Auftrittsmodus starten](docs/PHASE5.md) und [Setlisten teilen](docs/SHARING.md). Den Code erklärt [CODE_WALKTHROUGH.md](docs/CODE_WALKTHROUGH.md) Schritt für Schritt.
 
 Das Entwicklungsziel ist **Nextcloud 35**. Die Versionsgrenze in `appinfo/info.xml` begrenzt die lokale Installation auf diese Hauptversion; sie ersetzt keine Freigabe für den Produktivbetrieb. Tatsächlich ausgeführte Prüfungen und verbleibende Einschränkungen stehen in [docs/VALIDATION.md](docs/VALIDATION.md).
 
@@ -84,6 +86,7 @@ Die HTTP-Tests laufen gegen die oben gestartete und aktivierte **lokale** Instan
 python3 tests/integration/test_http.py
 python3 tests/integration/test_library.py
 python3 tests/integration/test_setlists.py
+python3 tests/integration/test_shares.py
 ```
 
 Die Tests verwenden die Zugangsdaten aus `.env` und entfernen ihre temporären Konten anschließend. Die erste Suite prüft Anmeldung, Assets und CSRF-Schutz. Die Bibliothekssuite verwendet vier Konten und echte Ordnerfreigaben für Import, Erstellen, Bearbeiten, Export, parallele Zugriffe, Leserechte, entzogene Freigaben und externe Dateiänderungen. Sie sind ausschließlich für die lokale Testinstanz bestimmt. Nicht mehr erreichbare Test-Metadaten können im wiederherstellbaren Index verbleiben; Dateien und Konten werden entfernt. Details: [docs/VALIDATION.md](docs/VALIDATION.md).
