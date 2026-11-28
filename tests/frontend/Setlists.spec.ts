@@ -8,6 +8,7 @@ import { leaveRequested, resolveLeave, unsavedChanges } from '../../src/state/ed
 
 vi.mock('../../src/services/setlistApi', () => ({ createSetlist: vi.fn(), deleteSetlist: vi.fn(), listSetlists: vi.fn(), openSetlist: vi.fn(), saveSetlist: vi.fn() }))
 vi.mock('../../src/services/libraryApi', async original => ({ ...await original<object>(), listSongs: vi.fn(), openSong: vi.fn() }))
+vi.mock('../../src/components/PerformanceView.vue', () => ({ default: { template: '<div data-performance>Auftrittsansicht</div>' } }))
 vi.mock('@nextcloud/vue/components/NcButton', () => ({ default: { template: '<button><slot /></button>' } }))
 vi.mock('@nextcloud/vue/components/NcDialog', () => ({ default: { template: '<div role="dialog"><slot /><slot name="actions" /></div>' } }))
 const song = { id: 7, fileId: 70, title: 'Abendklang', filename: 'test.cho', artist: 'Testband', key: 'G', version: 'v1' }
@@ -30,6 +31,18 @@ beforeEach(() => {
 afterEach(() => { wrapper?.unmount(); resolveLeave(false) })
 
 describe('shared setlists', () => {
+  it('starts the performance view for readers and requires saved drafts', async () => {
+    vi.mocked(openSetlist).mockResolvedValue({ ...setlist, canEdit: false })
+    await open(); await click('Auftritt starten')
+    expect(wrapper.find('[data-performance]').exists()).toBe(true)
+    wrapper.unmount()
+    vi.mocked(openSetlist).mockResolvedValue(setlist)
+    await open(); await wrapper.get('#setlist-name').setValue('Unsaved')
+    const start = wrapper.findAll('button').find(button => button.text() === 'Auftritt starten')!
+    expect(start.attributes('disabled')).toBeDefined()
+    await start.trigger('click'); expect(wrapper.find('[data-performance]').exists()).toBe(false)
+  })
+
   it('adds duplicate songs, reorders stable occurrences, removes and saves all changes together', async () => {
     await open()
     await wrapper.get('[aria-label="Abendklang hinzufügen"]').trigger('click')

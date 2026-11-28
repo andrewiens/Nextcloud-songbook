@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import SongSheet from './SongSheet.vue'
+import PerformanceView from './PerformanceView.vue'
 import { LibraryApiError, listSongs, openSong, type Library, type Song, type SongContent } from '../services/libraryApi'
 import { createSetlist, deleteSetlist, listSetlists, openSetlist, saveSetlist, type ItemInput, type Setlist, type SetlistSummary } from '../services/setlistApi'
 import { mayLeaveEditor, savingSong, unsavedChanges } from '../state/editor'
@@ -22,6 +23,7 @@ const busy = ref(false)
 const error = ref('')
 const notice = ref('')
 const confirmDelete = ref(false)
+const performing = ref(false)
 const choices = ref<Song[]>([])
 const choicesLoading = ref(false)
 const choicesError = ref('')
@@ -56,6 +58,10 @@ function failure(cause: unknown): string {
 }
 function stopPreview(): void {
   previewRequest?.abort(); activeKey.value = undefined; preview.value = undefined; previewError.value = ''; previewLoading.value = false
+}
+function startPerformance(): void {
+  if (busy.value || dirty.value || !selected.value || !items.value.length) return
+  performing.value = true
 }
 function accept(setlist: Setlist): void {
   stopPreview()
@@ -271,6 +277,12 @@ onBeforeUnmount(() => { request?.abort(); choicesRequest?.abort(); previewReques
     <template v-else>
       <div class="songbook-toolbar">
         <NcButton
+          :disabled="busy || dirty || !items.length"
+          @click="startPerformance"
+        >
+          Auftritt starten
+        </NcButton>
+        <NcButton
           :disabled="busy"
           @click="loadLists"
         >
@@ -298,6 +310,18 @@ onBeforeUnmount(() => { request?.abort(); choicesRequest?.abort(); previewReques
           Setliste löschen
         </NcButton>
       </div>
+      <p
+        v-if="dirty"
+        class="songbook-muted"
+      >
+        Speichere deine Änderungen, bevor du den Auftrittsmodus startest.
+      </p>
+      <PerformanceView
+        v-if="performing"
+        :setlist-id="selected.id"
+        :start-item-id="activeItem?.id"
+        @close="performing = false"
+      />
       <label
         v-if="selected.canEdit"
         class="songbook-field songbook-setlist-name"
