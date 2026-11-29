@@ -5,11 +5,11 @@ import Setlists from '../../src/components/Setlists.vue'
 import { createSetlist, deleteSetlist, listSetlists, openSetlist, saveSetlist, type Setlist } from '../../src/services/setlistApi'
 import { LibraryApiError, listSongs, openSong } from '../../src/services/libraryApi'
 import { leaveRequested, resolveLeave, unsavedChanges } from '../../src/state/editor'
-import { openSharedSetlist, openSharedSong, saveSharedSetlist } from '../../src/services/shareApi'
+import { listSharedSongs, openSharedSetlist, openSharedSong, saveSharedSetlist } from '../../src/services/shareApi'
 
 vi.mock('../../src/services/setlistApi', () => ({ createSetlist: vi.fn(), deleteSetlist: vi.fn(), listSetlists: vi.fn(), openSetlist: vi.fn(), saveSetlist: vi.fn() }))
 vi.mock('../../src/services/libraryApi', async original => ({ ...await original<object>(), listSongs: vi.fn(), openSong: vi.fn() }))
-vi.mock('../../src/services/shareApi', () => ({ openSharedSetlist: vi.fn(), openSharedSong: vi.fn(), saveSharedSetlist: vi.fn() }))
+vi.mock('../../src/services/shareApi', () => ({ listSharedSongs: vi.fn(), openSharedSetlist: vi.fn(), openSharedSong: vi.fn(), saveSharedSetlist: vi.fn() }))
 vi.mock('../../src/components/PerformanceView.vue', () => ({ default: { template: '<div data-performance>Auftrittsansicht</div>' } }))
 vi.mock('@nextcloud/vue/components/NcButton', () => ({ default: { template: '<button><slot /></button>' } }))
 vi.mock('@nextcloud/vue/components/NcDialog', () => ({ default: { template: '<div role="dialog"><slot /><slot name="actions" /></div>' } }))
@@ -28,6 +28,7 @@ beforeEach(() => {
   vi.mocked(listSetlists).mockResolvedValue({ setlists: [setlist], canEdit: true })
   vi.mocked(openSetlist).mockResolvedValue(setlist)
   vi.mocked(listSongs).mockResolvedValue({ songs: [song], warnings: [] })
+  vi.mocked(listSharedSongs).mockResolvedValue({ songs: [song, { ...song, id: 8, title: 'Neues Lied' }], warnings: [] })
   vi.mocked(openSong).mockResolvedValue({ ...song, content: '{title: Abendklang}\n[G]Test', revision: 'a'.repeat(64), canEdit: true })
 })
 afterEach(() => { wrapper?.unmount(); resolveLeave(false) })
@@ -37,20 +38,21 @@ describe('shared setlists', () => {
     vi.mocked(openSharedSetlist).mockResolvedValue({ ...setlist, canEdit: false, canShare: false })
     vi.mocked(openSharedSong).mockResolvedValue({ ...song, content: '[G]Gast', revision: 'a'.repeat(64), canEdit: false })
     wrapper = mount(Setlists, { props: { publicToken: 'a'.repeat(64) } }); await flushPromises()
-    expect(listSetlists).not.toHaveBeenCalled(); expect(listSongs).not.toHaveBeenCalled()
+    expect(listSetlists).not.toHaveBeenCalled(); expect(listSongs).not.toHaveBeenCalled(); expect(listSharedSongs).not.toHaveBeenCalled()
     for (const label of ['Setliste teilen', 'Setliste löschen', 'Alle Setlisten', 'Setliste speichern']) expect(wrapper.text()).not.toContain(label)
     await wrapper.get('.songbook-setlist-title').trigger('click'); await flushPromises()
     expect(openSharedSong).toHaveBeenCalledWith('a'.repeat(64), 7, expect.any(AbortSignal))
     expect(openSong).not.toHaveBeenCalled()
   })
-  it('saves guest drafts through the scoped API and only offers included songs', async () => {
+  it('adds a new library song through a guest edit link without private API calls', async () => {
     vi.mocked(openSharedSetlist).mockResolvedValue({ ...setlist, canShare: false })
     vi.mocked(saveSharedSetlist).mockResolvedValue({ ...setlist, revision: 4 })
     wrapper = mount(Setlists, { props: { publicToken: 'a'.repeat(64) } }); await flushPromises()
     expect(listSongs).not.toHaveBeenCalled()
-    expect(wrapper.text()).toContain('Enthaltenes Lied wiederholen')
+    expect(listSharedSongs).toHaveBeenCalledWith('a'.repeat(64), expect.any(AbortSignal))
+    await wrapper.get('[aria-label="Neues Lied hinzufügen"]').trigger('click')
     await wrapper.get('#setlist-name').setValue('Gast'); await click('Setliste speichern')
-    expect(saveSharedSetlist).toHaveBeenCalledWith('a'.repeat(64), 3, 'Gast', expect.any(Array))
+    expect(saveSharedSetlist).toHaveBeenCalledWith('a'.repeat(64), 3, 'Gast', [{ id: 10, songId: 7, notes: 'Intro' }, { id: 11, songId: 7, notes: 'Zugabe' }, { songId: 8, notes: '' }])
     expect(saveSetlist).not.toHaveBeenCalled()
     expect(unsavedChanges.value).toBe(false)
   })

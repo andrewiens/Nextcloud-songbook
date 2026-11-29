@@ -2,7 +2,7 @@
 
 Der vereinbarte Funktionsumfang ist am **28.11.2026** abgeschlossen. Die lokale Entwicklungsfassung `0.5.0-dev3` enthält alle Funktionen dieser Phase. Die getrennte Freigabe auf physischen Zielgeräten und die Veröffentlichung gehören zur anschließenden Test-/Releasephase.
 
-Die Erweiterung in **0.5.2-dev2** verlegt die Liedauswahl in eine aufklappbare Navigation links. Unten bleiben kompakte Pfeiltasten und die aktuelle Position. Diese Bedienung gilt auch für öffentliche Setlisten-Links.
+Die Erweiterung ab **0.5.2** verlegt die Liedauswahl in eine aufklappbare Navigation links. Unten bleiben kompakte Pfeiltasten und die aktuelle Position. Diese Bedienung gilt auch für öffentliche Setlisten-Links.
 
 | Anforderung | Umsetzung |
 | --- | --- |
@@ -11,7 +11,7 @@ Die Erweiterung in **0.5.2-dev2** verlegt die Liedauswahl in eine aufklappbare N
 | Liednavigation | Vorheriges/nächstes Lied, direkte Positionswahl, Pfeiltasten und aktuelle Position |
 | Schriftgröße | 16–40 px, browserbezogene Präferenz, weiterhin korrekt verankerte Akkorde |
 | Touch-Bedienung | Schaltflächen mindestens 48 × 48 px, ohne erforderliche Hover-Aktionen |
-| Schutz vor Bearbeitung | Reine Leseansicht, Hintergrundeditoren inaktiv, Start nur mit gespeichertem Setlistenstand |
+| Gezielte Bearbeitung | Hintergrundeditoren inaktiv; Ergänzen und Sortieren nur über die Liednavigation mit Änderungsrecht; Start mit gespeichertem Stand |
 | Online-Fehlerfälle | Aktuelle Rechteprüfung je Abruf, klarer Fehler statt veralteter Liedanzeige, erneutes Laden und Überspringen |
 
 ## Starten und bedienen
@@ -25,11 +25,13 @@ Die Erweiterung in **0.5.2-dev2** verlegt die Liedauswahl in eine aufklappbare N
 7. **Vollbild** blendet zusätzlich die Browseroberfläche aus, sofern der Browser diese Funktion erlaubt. Andernfalls bleibt die große Leseansicht verfügbar.
 8. **Auftritt beenden** kehrt zur Setliste zurück. Escape schließt zuerst eine aufgeklappte Liedliste und anschließend die Auftrittsansicht; Browser-Vollbild kann je nach Browser einen zusätzlichen Escape-Schritt benötigen.
 
-Die Ansicht enthält keine Bearbeitungsfelder; die dahinterliegenden Editoren sind währenddessen nicht bedienbar. Auch Mitglieder mit reinen Leserechten können sie verwenden. Notizen gehören zur jeweiligen Position, sodass dasselbe Lied beispielsweise am Anfang und als Zugabe unterschiedliche Hinweise anzeigen kann.
+Ab **0.5.3-dev3** stehen bei Änderungsberechtigung unten in der aufgeklappten Liedliste **+ Lieder hinzufügen** und **Reihenfolge ändern** zur Verfügung. Die Liedsuche wählt aus der Bibliothek der Setliste. Zum Sortieren erscheinen Auf-/Ab-Pfeile je Position. Jede Ergänzung und Verschiebung wird sofort gespeichert; das angezeigte Lied und seine Notiz bleiben beim Sortieren erhalten. **Reihenfolge fertig** beendet die Sortieransicht. Fehler oder Versionskonflikte verlangen zuerst **Setliste aktualisieren**, damit eine möglicherweise bereits übernommene Änderung nicht doppelt ausgeführt wird.
+
+Die dahinterliegenden Editoren sind während des Auftritts nicht bedienbar. Auch Mitglieder mit reinen Leserechten können sie verwenden. Notizen gehören zur jeweiligen Position, sodass dasselbe Lied beispielsweise am Anfang und als Zugabe unterschiedliche Hinweise anzeigen kann.
 
 ## Datenstand und Verbindung
 
-Die Reihenfolge und Notizen werden beim Start erneut geladen und bleiben während des Auftritts stabil. Änderungen anderer Mitglieder an der Setliste erscheinen beim nächsten Start. Jeder Liedwechsel und die **Aktualisieren-Schaltfläche unten rechts** holen dagegen die aktuelle Originaldatei. Der Scrollbereich beginnt danach wieder oben. Es gibt keine automatische Aktualisierung mitten im angezeigten Lied.
+Die Reihenfolge und Notizen werden beim Start erneut geladen. **Liedliste → Setliste aktualisieren** lädt Änderungen anderer Mitglieder während des Auftritts nach und behält die aktuelle Eintrags-ID bei. Wurde diese entfernt, öffnet sich die nächstgelegene verbleibende Position. Der Button steht auch Lesern zur Verfügung. Ohne manuelle Aktualisierung bleibt der geladene Stand stabil. Jeder Liedwechsel und die **Aktualisieren-Schaltfläche unten rechts** holen dagegen die aktuelle Originaldatei. Der Scrollbereich beginnt danach wieder oben. Es gibt keine automatische Aktualisierung mitten im angezeigten Lied.
 
 Die App benötigt eine Verbindung zur Nextcloud. Bei Ladefehlern oder fehlenden Rechten wird kein vorheriges Lied als Ersatz angezeigt. Du kannst erneut laden oder zur nächsten Position wechseln. Bereits angezeigte Inhalte werden bei einem späteren Rechteentzug nicht aus der Ferne aus dem Browser entfernt; die nächste Serveranfrage prüft die Rechte erneut.
 

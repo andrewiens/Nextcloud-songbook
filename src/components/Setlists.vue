@@ -4,10 +4,11 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import SongSheet from './SongSheet.vue'
+import SetlistSongPicker from './SetlistSongPicker.vue'
 import PerformanceView from './PerformanceView.vue'
 import SetlistShareDialog from './SetlistShareDialog.vue'
 import { openSharedSetlist, openSharedSong, saveSharedSetlist } from '../services/shareApi'
-import { LibraryApiError, listSongs, openSong, type Library, type Song, type SongContent } from '../services/libraryApi'
+import { LibraryApiError, openSong, type Library, type Song, type SongContent } from '../services/libraryApi'
 import { createSetlist, deleteSetlist, listSetlists, openSetlist, saveSetlist, type ItemInput, type Setlist, type SetlistSummary } from '../services/setlistApi'
 import { mayLeaveEditor, savingSong, unsavedChanges } from '../state/editor'
 
@@ -27,10 +28,8 @@ const notice = ref('')
 const confirmDelete = ref(false)
 const performing = ref(false)
 const sharing = ref(false)
-const choices = ref<Song[]>([])
-const choicesLoading = ref(false)
-const choicesError = ref('')
-const search = ref('')
+const picker = ref<InstanceType<typeof SetlistSongPicker>>()
+const pickerPanel = ref<HTMLElement>()
 const activeKey = ref<number>()
 const preview = ref<SongContent>()
 const previewPanel = ref<HTMLElement>()
@@ -40,13 +39,11 @@ let sequence = 0
 const itemList = ref<HTMLOListElement>()
 const drag = ref<{ key: number; pointerId: number; startX: number; startY: number; moved: boolean; target?: number }>()
 let request: AbortController | undefined
-let choicesRequest: AbortController | undefined
 let previewRequest: AbortController | undefined
 const inputItems = computed(() => items.value.map(({ id, songId, notes }) => ({ ...(id === undefined ? {} : { id }), songId, notes })))
 const serialized = computed(() => JSON.stringify({ name: name.value, items: inputItems.value }))
 const dirty = computed(() => selected.value !== undefined && serialized.value !== baseline.value)
 const editable = computed(() => Boolean(selected.value?.canEdit) && !busy.value && !loading.value)
-const available = computed(() => choices.value.filter(song => `${song.title}\n${song.artist}\n${song.filename}`.toLocaleLowerCase().includes(search.value.toLocaleLowerCase())))
 const activeIndex = computed(() => items.value.findIndex(item => item.clientKey === activeKey.value))
 const activeItem = computed(() => items.value[activeIndex.value])
 watch(dirty, value => { unsavedChanges.value = value; if (value && notice.value === 'Setliste gespeichert.') notice.value = '' }, { flush: 'sync' })
@@ -77,47 +74,36 @@ async function loadLists(): Promise<void> {
   if (props.publicToken) { await open(0); return }
   if (!props.library) return
   if (!await mayLeaveEditor()) return
-  request?.abort(); choicesRequest?.abort(); stopPreview()
+  request?.abort(); stopPreview()
   const current = request = new AbortController()
-  selected.value = undefined; choices.value = []; loading.value = true; error.value = ''; notice.value = ''; lists.value = []; canCreate.value = false
+  selected.value = undefined; loading.value = true; error.value = ''; notice.value = ''; lists.value = []; canCreate.value = false
   try {
     const result = await listSetlists(props.library.id, current.signal)
     if (!current.signal.aborted) { lists.value = result.setlists; canCreate.value = result.canEdit }
   } catch (cause) { if (!current.signal.aborted) error.value = failure(cause) }
   finally { if (!current.signal.aborted) loading.value = false }
 }
-async function loadChoices(): Promise<void> {
-  if (props.publicToken) {
-    choices.value = [...new Map((selected.value?.items ?? []).flatMap(item => item.song ? [[item.songId, item.song] as const] : [])).values()]
-    return
-  }
-  if (!props.library) return
-  choicesRequest?.abort()
-  const current = choicesRequest = new AbortController()
-  choices.value = []; choicesLoading.value = true; choicesError.value = ''
-  try {
-    const result = await listSongs(props.library.id, '', 'title', current.signal)
-    if (!current.signal.aborted) { choices.value = result.songs; choicesError.value = result.warnings.length ? 'Einige Dateien konnten nicht gelesen werden. Prüfe sie in der Liedbibliothek.' : '' }
-  } catch { if (!current.signal.aborted) choicesError.value = 'Lieder konnten nicht geladen werden.' }
-  finally { if (!current.signal.aborted) choicesLoading.value = false }
+async function focusPicker(): Promise<void> {
+  await nextTick()
+  pickerPanel.value?.scrollIntoView?.({ block: 'start' })
+  picker.value?.focus()
 }
 async function open(id: number): Promise<void> {
   if (!await mayLeaveEditor()) return
-  request?.abort(); choicesRequest?.abort(); stopPreview()
+  request?.abort(); stopPreview()
   const current = request = new AbortController()
   loading.value = true; error.value = ''; notice.value = ''; selected.value = undefined
   try {
     const result = props.publicToken ? await openSharedSetlist(props.publicToken, current.signal) : await openSetlist(id, current.signal)
     if (current.signal.aborted) return
     accept(result)
-    if (result.canEdit) void loadChoices()
   } catch (cause) { if (!current.signal.aborted) error.value = failure(cause) }
   finally { if (!current.signal.aborted) loading.value = false }
 }
 async function create(): Promise<void> {
   if (!props.library || props.publicToken || busy.value || !newName.value.trim()) return
   busy.value = true; error.value = ''
-  try { accept(await createSetlist(props.library.id, newName.value)); newName.value = ''; void loadChoices() }
+  try { accept(await createSetlist(props.library.id, newName.value)); newName.value = '' }
   catch (cause) { error.value = failure(cause) }
   finally { busy.value = false }
 }
@@ -127,7 +113,6 @@ async function save(): Promise<void> {
   try {
     accept(props.publicToken ? await saveSharedSetlist(props.publicToken, selected.value.revision, name.value, inputItems.value)
       : await saveSetlist(selected.value.id, selected.value.revision, name.value, inputItems.value))
-    if (props.publicToken) void loadChoices()
     notice.value = 'Setliste gespeichert.'
   }
   catch (cause) { error.value = failure(cause) }
@@ -194,6 +179,7 @@ async function showSong(index: number): Promise<void> {
   previewPanel.value?.scrollIntoView?.({ block: 'start' })
   try {
     if (!item.song) { previewError.value = 'Dieses Lied ist nicht mehr verfügbar. Lade die Setliste neu, wenn die Datei wiederhergestellt wurde.'; return }
+    if (props.publicToken && !selected.value?.items.some(saved => saved.songId === item.songId)) { previewError.value = 'Speichere die Setliste, um das hinzugefügte Lied zu öffnen.'; return }
     const song = props.publicToken ? await openSharedSong(props.publicToken, item.songId, current.signal) : await openSong(item.songId, current.signal)
     if (!current.signal.aborted) preview.value = song
   } catch { if (!current.signal.aborted) previewError.value = 'Das Lied kann momentan nicht geöffnet werden. Prüfe die Datei und deine Berechtigung.' }
@@ -206,7 +192,7 @@ async function showSong(index: number): Promise<void> {
   }
 }
 onMounted(loadLists)
-onBeforeUnmount(() => { request?.abort(); choicesRequest?.abort(); previewRequest?.abort(); unsavedChanges.value = false; savingSong.value = false })
+onBeforeUnmount(() => { request?.abort(); previewRequest?.abort(); unsavedChanges.value = false; savingSong.value = false })
 </script>
 
 <template>
@@ -294,7 +280,7 @@ onBeforeUnmount(() => { request?.abort(); choicesRequest?.abort(); previewReques
         v-if="publicToken"
         class="songbook-muted"
       >
-        {{ selected.canEdit ? 'Dieser Link erlaubt das Bearbeiten von Name, Reihenfolge und Notizen sowie das Entfernen und Wiederholen enthaltener Lieder. Weitere Lieder fügt ein Bandmitglied in Nextcloud hinzu.' : 'Dieser Link erlaubt das Ansehen der Setliste und den Auftrittsmodus.' }}
+        {{ selected.canEdit ? 'Dieser Link erlaubt das Bearbeiten der Setliste und das Hinzufügen von Liedern aus ihrer Bibliothek.' : 'Dieser Link erlaubt das Ansehen der Setliste und den Auftrittsmodus.' }}
       </p>
       <div class="songbook-toolbar">
         <NcButton
@@ -355,6 +341,7 @@ onBeforeUnmount(() => { request?.abort(); choicesRequest?.abort(); previewReques
         :setlist-id="selected.id"
         :start-item-id="activeItem?.id"
         :public-token="publicToken"
+        @updated="accept"
         @close="performing = false"
       />
       <label
@@ -472,59 +459,28 @@ onBeforeUnmount(() => { request?.abort(); choicesRequest?.abort(); previewReques
               </p>
             </li>
           </ol>
+          <NcButton
+            v-if="selected.canEdit"
+            :disabled="!editable || items.length >= 200"
+            @click="focusPicker"
+          >
+            + Lieder hinzufügen
+          </NcButton>
         </div>
         <aside
           v-if="selected.canEdit"
+          ref="pickerPanel"
           class="songbook-setlist-picker"
-          :aria-label="publicToken ? 'Enthaltenes Lied wiederholen' : 'Lieder hinzufügen'"
         >
-          <h3>{{ publicToken ? 'Enthaltenes Lied wiederholen' : 'Lieder hinzufügen' }}</h3>
-          <p class="songbook-muted">
-            Ein Lied kann mehrfach vorkommen. Jede Position hat eine eigene Notiz.
-          </p>
-          <label
-            class="songbook-field"
-            for="setlist-search"
-          >Lied suchen<input
-            id="setlist-search"
-            v-model="search"
-            type="search"
-            maxlength="200"
-          ></label>
-          <p v-if="choicesLoading">
-            Lieder werden geladen …
-          </p>
-          <p
-            v-if="choicesError"
-            class="songbook-error"
-            role="alert"
-          >
-            {{ choicesError }}
-          </p>
-          <NcButton
-            :disabled="choicesLoading || busy"
-            @click="loadChoices"
-          >
-            Liedauswahl neu laden
-          </NcButton>
-          <p v-if="!available.length && !choicesLoading">
-            Keine passenden Lieder gefunden.
-          </p>
-          <ul class="songbook-songs songbook-setlist-choices">
-            <li
-              v-for="song in available"
-              :key="song.id"
-            >
-              <button
-                class="songbook-song"
-                :disabled="!editable || items.length >= 200"
-                :aria-label="`${song.title} hinzufügen`"
-                @click="add(song)"
-              >
-                <strong>＋ {{ song.title }}</strong><span>{{ [song.artist, song.key].filter(Boolean).join(' · ') }}</span>
-              </button>
-            </li>
-          </ul>
+          <SetlistSongPicker
+            ref="picker"
+            :key="selected.id"
+            :library-id="selected.libraryId"
+            :public-token="publicToken"
+            :disabled="!editable || items.length >= 200"
+            search-id="setlist-search"
+            @add="add"
+          />
         </aside>
       </div>
       <section
@@ -549,6 +505,13 @@ onBeforeUnmount(() => { request?.abort(); choicesRequest?.abort(); previewReques
           </NcButton>
           <NcButton @click="showSong(activeIndex)">
             Lied neu laden
+          </NcButton>
+          <NcButton
+            v-if="selected.canEdit"
+            :disabled="!editable || items.length >= 200"
+            @click="focusPicker"
+          >
+            + Lieder hinzufügen
           </NcButton>
           <NcButton @click="stopPreview">
             Liedblatt schließen

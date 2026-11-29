@@ -10,6 +10,7 @@ return [
 		['name' => 'page#index', 'url' => '/', 'verb' => 'GET'],
 		['name' => 'publicSetlist#page', 'url' => '/s/{token}', 'verb' => 'GET'],
 		['name' => 'publicSetlist#show', 'url' => '/s/{token}/setlist', 'verb' => 'GET'],
+		['name' => 'publicSetlist#choices', 'url' => '/s/{token}/choices', 'verb' => 'GET'],
 		['name' => 'publicSetlist#song', 'url' => '/s/{token}/songs/{songId}', 'verb' => 'GET'],
 		['name' => 'publicSetlist#update', 'url' => '/s/{token}/setlist', 'verb' => 'PUT'],
 	],

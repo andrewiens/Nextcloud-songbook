@@ -3,18 +3,29 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import SongSheet from './SongSheet.vue'
-import { LibraryApiError, openSong, type SongContent } from '../services/libraryApi'
-import { openSetlist, type Setlist } from '../services/setlistApi'
-import { openSharedSetlist, openSharedSong } from '../services/shareApi'
+import SetlistSongPicker from './SetlistSongPicker.vue'
+import { LibraryApiError, openSong, type Song, type SongContent } from '../services/libraryApi'
+import { openSetlist, saveSetlist, type ItemInput, type Setlist } from '../services/setlistApi'
+import { openSharedSetlist, openSharedSong, saveSharedSetlist } from '../services/shareApi'
 
 const props = defineProps<{ setlistId: number; startItemId?: number; publicToken?: string }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; updated: [setlist: Setlist] }>()
 const dialog = ref<HTMLDialogElement>()
 const screen = ref<HTMLElement>()
 const sheetArea = ref<HTMLElement>()
 const songMenu = ref<HTMLElement>()
 const menuOpen = ref(false)
 const compactMenu = ref(false)
+const adding = ref(false)
+const sorting = ref(false)
+const setlistLoading = ref(false)
+const setlistSaving = ref(false)
+const stale = ref(false)
+const changeError = ref('')
+const changeNotice = ref('')
+const picker = ref<InstanceType<typeof SetlistSongPicker>>()
+const listBusy = computed(() => setlistLoading.value || setlistSaving.value)
+const editable = computed(() => Boolean(setlist.value?.canEdit) && !listBusy.value && !stale.value)
 let compactQuery: MediaQueryList | undefined
 const setlist = ref<Setlist>()
 const index = ref(0)
@@ -40,11 +51,12 @@ const current = computed(() => setlist.value?.items[index.value])
 const count = computed(() => setlist.value?.items.length ?? 0)
 const currentTitle = computed(() => song.value?.title || current.value?.song?.title || 'Lied nicht verfügbar')
 let request: AbortController | undefined
+let listRequest: AbortController | undefined
 let active = true
 
 function syncMenuLayout(): void { compactMenu.value = compactQuery?.matches ?? false }
 function focusMenuToggle(): void { screen.value?.querySelector<HTMLButtonElement>('.songbook-performance-menu-toggle')?.focus() }
-function closeMenu(): void { menuOpen.value = false; focusMenuToggle() }
+function closeMenu(): void { menuOpen.value = false; adding.value = false; sorting.value = false; focusMenuToggle() }
 async function toggleMenu(): Promise<void> {
   if (menuOpen.value) { closeMenu(); return }
   menuOpen.value = true
@@ -52,6 +64,7 @@ async function toggleMenu(): Promise<void> {
   songMenu.value?.querySelector<HTMLButtonElement>('[aria-current="true"]')?.focus()
 }
 async function chooseSong(position: number): Promise<void> {
+  if (listBusy.value) return
   if (compactMenu.value) closeMenu()
   await showSong(position)
 }
@@ -90,20 +103,70 @@ async function showSong(position: number): Promise<void> {
     }
   }
 }
-async function load(): Promise<void> {
-  request?.abort()
-  const pending = request = new AbortController()
-  loading.value = true; listError.value = ''; song.value = undefined; setlist.value = undefined
+async function load(preserve = false): Promise<void> {
+  if (setlistSaving.value) return
+  const previousId = preserve ? current.value?.id : props.startItemId
+  const previousIndex = preserve ? index.value : 0
+  listRequest?.abort(); request?.abort()
+  const pending = listRequest = new AbortController()
+  setlistLoading.value = true; loading.value = true; listError.value = ''; songError.value = ''
+  changeError.value = ''; changeNotice.value = ''; adding.value = false; sorting.value = false
+  song.value = undefined; setlist.value = undefined
   try {
     const result = props.publicToken ? await openSharedSetlist(props.publicToken, pending.signal) : await openSetlist(props.setlistId, pending.signal)
     if (!active || pending.signal.aborted) return
-    setlist.value = result
-    const start = result.items.findIndex(item => item.id === props.startItemId)
-    if (result.items.length) await showSong(start < 0 ? 0 : start)
+    setlist.value = result; stale.value = false; setlistLoading.value = false
+    const start = result.items.findIndex(item => item.id === previousId)
+    index.value = start < 0 ? Math.max(0, Math.min(previousIndex, result.items.length - 1)) : start
+    emit('updated', result)
+    if (result.items.length) await showSong(index.value)
     else loading.value = false
+    if (active && !pending.signal.aborted && preserve) changeNotice.value = 'Setliste aktualisiert.'
   } catch {
     if (active && !pending.signal.aborted) { listError.value = 'Die Setliste kann nicht geöffnet werden. Prüfe deine Verbindung und die Freigabe.'; loading.value = false }
-  }
+  } finally { if (active && !pending.signal.aborted) setlistLoading.value = false }
+}
+async function saveItems(items: ItemInput[], message: string): Promise<void> {
+  const original = setlist.value
+  if (!original || !editable.value) return
+  const previousId = current.value?.id
+  setlistSaving.value = true; changeError.value = ''; changeNotice.value = ''
+  try {
+    const result = props.publicToken ? await saveSharedSetlist(props.publicToken, original.revision, original.name, items)
+      : await saveSetlist(original.id, original.revision, original.name, items)
+    if (!active) return
+    setlist.value = result
+    const position = result.items.findIndex(item => item.id === previousId)
+    index.value = position < 0 ? 0 : position
+    emit('updated', result)
+    changeNotice.value = message
+    if (position < 0 && result.items.length) await showSong(0)
+  } catch (cause) {
+    if (!active) return
+    stale.value = true
+    changeError.value = cause instanceof LibraryApiError && cause.status === 409
+      ? 'Die Setliste wurde inzwischen geändert. Bitte „Setliste aktualisieren“ wählen und die Änderung erneut ausführen.'
+      : 'Die Änderung konnte nicht bestätigt werden. Bitte „Setliste aktualisieren“ wählen und Verbindung sowie Berechtigung prüfen.'
+  } finally { setlistSaving.value = false }
+}
+function inputs(): ItemInput[] { return (setlist.value?.items ?? []).map(({ id, songId, notes }) => ({ id, songId, notes })) }
+async function addSong(song: Song): Promise<void> {
+  if (count.value >= 200) return
+  await saveItems([...inputs(), { songId: song.id, notes: '' }], `„${song.title}“ hinzugefügt und gespeichert.`)
+}
+async function moveSong(from: number, to: number): Promise<void> {
+  if (from < 0 || to < 0 || from >= count.value || to >= count.value || from === to) return
+  const items = inputs()
+  items.splice(to, 0, items.splice(from, 1)[0]!)
+  await saveItems(items, 'Reihenfolge gespeichert.')
+}
+async function showPicker(): Promise<void> {
+  if (!editable.value || count.value >= 200) return
+  adding.value = true; sorting.value = false
+  await nextTick(); picker.value?.focus()
+}
+function protectSave(event: BeforeUnloadEvent): void {
+  if (setlistSaving.value) { event.preventDefault(); event.returnValue = '' }
 }
 function syncFullscreen(): void { fullscreen.value = document.fullscreenElement === screen.value }
 async function toggleFullscreen(): Promise<void> {
@@ -119,8 +182,8 @@ async function toggleFullscreen(): Promise<void> {
   finally { fullscreenPending.value = false }
 }
 async function close(): Promise<void> {
-  if (closing.value) return
-  closing.value = true; request?.abort()
+  if (closing.value || setlistSaving.value) return
+  closing.value = true; request?.abort(); listRequest?.abort()
   try { if (document.fullscreenElement === screen.value) await document.exitFullscreen() } catch { /* Always keep an exit from the reading view. */ }
   emit('close')
 }
@@ -128,6 +191,7 @@ function keyboard(event: KeyboardEvent): void {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat) return
   if (event.key === 'Escape' && menuOpen.value) { event.preventDefault(); closeMenu(); return }
   if (event.key === 'Escape' && !fullscreen.value) { event.preventDefault(); void close(); return }
+  if (listBusy.value) return
   const target = event.target as HTMLElement | null
   if (target?.closest('input, select, textarea, [contenteditable="true"], .songbook-performance-menu')) return
   if (event.key === 'ArrowLeft' && index.value > 0) { event.preventDefault(); void showSong(index.value - 1) }
@@ -140,11 +204,13 @@ onMounted(() => {
   dialog.value?.showModal()
   fullscreenSupported.value = Boolean(document.fullscreenEnabled && screen.value?.requestFullscreen)
   document.addEventListener('fullscreenchange', syncFullscreen)
+  window.addEventListener('beforeunload', protectSave)
   void load()
 })
 onBeforeUnmount(() => {
-  active = false; request?.abort()
+  active = false; request?.abort(); listRequest?.abort()
   document.removeEventListener('fullscreenchange', syncFullscreen)
+  window.removeEventListener('beforeunload', protectSave)
   compactQuery?.removeEventListener('change', syncMenuLayout)
   if (document.fullscreenElement === screen.value) void document.exitFullscreen().catch(() => {})
   if (dialog.value?.open) dialog.value.close()
@@ -219,7 +285,7 @@ onBeforeUnmount(() => {
               {{ fullscreen ? 'Vollbild verlassen' : 'Vollbild' }}
             </NcButton>
             <NcButton
-              :disabled="closing"
+              :disabled="closing || setlistSaving"
               @click="close"
             >
               Auftritt beenden
@@ -253,32 +319,108 @@ onBeforeUnmount(() => {
                 ><path d="m14 5-7 7 7 7" /></svg>
               </NcButton>
             </div>
-            <ol class="songbook-performance-menu-items">
-              <li
-                v-for="(item, position) in setlist?.items"
-                :key="item.id"
+            <div class="songbook-performance-menu-content">
+              <template v-if="adding && setlist?.canEdit">
+                <NcButton @click="adding = false">
+                  Liedliste anzeigen
+                </NcButton>
+                <SetlistSongPicker
+                  ref="picker"
+                  :library-id="setlist.libraryId"
+                  :public-token="publicToken"
+                  :disabled="!editable || count >= 200"
+                  search-id="performance-song-search"
+                  @add="addSong"
+                />
+              </template>
+              <ol
+                v-else
+                class="songbook-performance-menu-items"
               >
-                <button
-                  type="button"
-                  class="songbook-performance-menu-song"
-                  :aria-label="`Position ${position + 1}: ${item.song?.title || 'Lied nicht verfügbar'}`"
-                  :aria-current="position === index ? 'true' : undefined"
-                  @click="chooseSong(position)"
+                <li
+                  v-for="(item, position) in setlist?.items"
+                  :key="item.id"
                 >
-                  <span class="songbook-performance-menu-number">{{ position + 1 }}.</span>
-                  <span class="songbook-performance-menu-text">
-                    <strong>{{ item.song?.title || 'Lied nicht verfügbar' }}</strong>
-                    <small v-if="item.notes">{{ item.notes }}</small>
-                  </span>
-                </button>
-              </li>
-            </ol>
-            <p
-              v-if="!count"
-              class="songbook-muted"
-            >
-              {{ loading ? 'Setliste wird geladen …' : 'Keine Lieder verfügbar.' }}
-            </p>
+                  <button
+                    type="button"
+                    :disabled="listBusy"
+                    class="songbook-performance-menu-song"
+                    :aria-label="`Position ${position + 1}: ${item.song?.title || 'Lied nicht verfügbar'}`"
+                    :aria-current="position === index ? 'true' : undefined"
+                    @click="chooseSong(position)"
+                  >
+                    <span class="songbook-performance-menu-number">{{ position + 1 }}.</span>
+                    <span class="songbook-performance-menu-text">
+                      <strong>{{ item.song?.title || 'Lied nicht verfügbar' }}</strong>
+                      <small v-if="item.notes">{{ item.notes }}</small>
+                    </span>
+                  </button>
+                  <div
+                    v-if="sorting && setlist?.canEdit"
+                    class="songbook-performance-sort-actions"
+                  >
+                    <NcButton
+                      class="songbook-performance-arrow"
+                      :disabled="!editable || position === 0"
+                      :aria-label="`Position ${position + 1} nach oben`"
+                      @click="moveSong(position, position - 1)"
+                    >
+                      ↑
+                    </NcButton>
+                    <NcButton
+                      class="songbook-performance-arrow"
+                      :disabled="!editable || position === count - 1"
+                      :aria-label="`Position ${position + 1} nach unten`"
+                      @click="moveSong(position, position + 1)"
+                    >
+                      ↓
+                    </NcButton>
+                  </div>
+                </li>
+              </ol>
+              <p
+                v-if="!count"
+                class="songbook-muted"
+              >
+                {{ loading ? 'Setliste wird geladen …' : 'Keine Lieder verfügbar.' }}
+              </p>
+            </div>
+            <div class="songbook-performance-menu-actions">
+              <p
+                v-if="changeError"
+                class="songbook-error"
+                role="alert"
+              >
+                {{ changeError }}
+              </p>
+              <p
+                v-if="setlistSaving || changeNotice"
+                role="status"
+              >
+                {{ setlistSaving ? 'Setliste wird gespeichert …' : changeNotice }}
+              </p>
+              <template v-if="setlist?.canEdit">
+                <NcButton
+                  :disabled="!editable || count >= 200"
+                  @click="showPicker"
+                >
+                  + Lieder hinzufügen
+                </NcButton>
+                <NcButton
+                  :disabled="!editable || count < 2"
+                  :aria-pressed="sorting"
+                  @click="sorting = !sorting; adding = false"
+                >
+                  {{ sorting ? 'Reihenfolge fertig' : 'Reihenfolge ändern' }}
+                </NcButton>
+              </template>
+              <NcButton
+                :disabled="listBusy"
+                @click="load(true)"
+              >
+                Setliste aktualisieren
+              </NcButton>
+            </div>
           </nav>
           <button
             v-if="menuOpen && compactMenu"
@@ -314,7 +456,7 @@ onBeforeUnmount(() => {
               class="songbook-error"
               role="alert"
             >
-              <p>{{ listError }}</p><NcButton @click="load">
+              <p>{{ listError }}</p><NcButton @click="load(true)">
                 Setliste erneut laden
               </NcButton>
             </div>
@@ -358,7 +500,7 @@ onBeforeUnmount(() => {
         <footer class="songbook-performance-footer">
           <div class="songbook-performance-navigation">
             <NcButton
-              :disabled="!current || index === 0"
+              :disabled="listBusy || !current || index === 0"
               class="songbook-performance-arrow"
               aria-label="Vorheriges Lied"
               title="Vorheriges Lied"
@@ -381,7 +523,7 @@ onBeforeUnmount(() => {
               {{ count ? `Position ${index + 1} / ${count}` : 'Keine Position' }}
             </p>
             <NcButton
-              :disabled="!current || index >= count - 1"
+              :disabled="listBusy || !current || index >= count - 1"
               class="songbook-performance-arrow"
               aria-label="Nächstes Lied"
               title="Nächstes Lied"
@@ -400,7 +542,7 @@ onBeforeUnmount(() => {
             </NcButton>
           </div>
           <NcButton
-            :disabled="loading || !current"
+            :disabled="listBusy || loading || !current"
             class="songbook-performance-arrow songbook-performance-reload"
             aria-label="Lied neu laden"
             title="Lied neu laden"

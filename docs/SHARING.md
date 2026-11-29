@@ -1,6 +1,6 @@
 # Setlisten ohne Anmeldung teilen
 
-Ab **0.5.1-dev2** kann ein Bandmitglied eine gespeicherte Setliste über **Setliste teilen** freigeben. Der Empfänger benötigt kein Nextcloud-Konto. Die Freigabe gilt für die aktuelle Setliste und die darin enthaltenen Lieder.
+Ab **0.5.1-dev2** kann ein Bandmitglied eine gespeicherte Setliste über **Setliste teilen** freigeben. Der Empfänger benötigt kein Nextcloud-Konto. Ansichtslinks gelten für die aktuelle Setliste und die darin enthaltenen Lieder. Ab **0.5.3-dev3** können Bearbeitungslinks außerdem Lieder aus der zugehörigen Bibliothek auswählen und hinzufügen; das gilt auch für bereits erstellte Bearbeitungslinks.
 
 ## Link erstellen
 
@@ -8,17 +8,17 @@ Ab **0.5.1-dev2** kann ein Bandmitglied eine gespeicherte Setliste über **Setli
 2. **Setliste teilen** wählen.
 3. Die Berechtigung auswählen:
    - **Ansehen – für Tablet und Auftritt:** Liedfolge, Notizen und Liedblätter ansehen; mit **Auftritt starten** die große Leseansicht öffnen.
-   - **Bearbeiten – Name, Reihenfolge und Notizen:** zusätzlich den Namen ändern, Positionen verschieben, Notizen bearbeiten und enthaltene Lieder entfernen oder wiederholen.
+   - **Bearbeiten – einschließlich Lieder hinzufügen:** zusätzlich den Namen ändern, Positionen verschieben, Notizen bearbeiten, Lieder entfernen oder wiederholen und neue Positionen aus der Bibliothek ergänzen.
 4. Gültigkeit wählen: 1, 7, 30 oder 90 Tage beziehungsweise ohne Ablaufdatum. Voreinstellung: 30 Tage. Nextcloud-Vorgaben können die Dauer begrenzen.
 5. **Link erstellen** und **Link kopieren** wählen. Schlägt das automatische Kopieren fehl, wird das Linkfeld zum manuellen Kopieren markiert.
 
 Der vollständige Link erscheint nur direkt nach der Erstellung. Später werden lediglich Berechtigung und Ablaufdatum angezeigt. Bei Bedarf einen neuen Link erstellen und den alten widerrufen. Ansichts- und Bearbeitungslinks sind getrennt: Ein Ansichtslink kann auch dann nicht schreiben, wenn der Empfänger im selben Browser als Eigentümer angemeldet ist.
 
-Jeder mit einem Bearbeitungslink kann die freigegebene Setliste ändern. Weitere Lieder aus der privaten Bibliothek fügt ein angemeldetes Bandmitglied hinzu. Der Link erlaubt weder das Bearbeiten von Lieddateien noch das Löschen der ganzen Setliste oder das Erstellen weiterer Freigaben. Die übrige Bibliothek und andere Setlisten bleiben privat. Gleichzeitiges Speichern erkennt Versionskonflikte; der zweite Entwurf wird nicht still überschrieben.
+Jeder mit einem Bearbeitungslink kann die freigegebene Setliste ändern. Über **+ Lieder hinzufügen** stehen die aktuell lesbaren und teilbaren Lieder aus der Bibliothek dieser Setliste zur Auswahl. In der normalen Setlistenansicht wird anschließend mit **Setliste speichern** gespeichert. Im Auftrittsmodus werden Ergänzungen und Reihenfolgeänderungen sofort gespeichert. Der Link erlaubt weder das Bearbeiten von Lieddateien noch das Löschen der ganzen Setliste oder das Erstellen weiterer Freigaben. Andere Bibliotheken und Setlisten bleiben privat. Ansichtslinks erhalten keine Bibliotheksauswahl. Ein Liedblatt wird über den öffentlichen Link erst lesbar, wenn das Lied in der gespeicherten Setliste enthalten ist. Gleichzeitiges Speichern erkennt Versionskonflikte; der zweite Entwurf wird nicht still überschrieben.
 
 ## Änderungen und Widerruf
 
-Links zeigen denselben gespeicherten Stand, keine Kopie. Bereits geöffnete Ansichten übernehmen Änderungen mit **Aktuellen Stand laden**. Im Auftrittsmodus bleiben Reihenfolge und Notizen für die laufende Sitzung stabil. Beim Liedwechsel wird die aktuelle Datei erneut angefragt.
+Links zeigen denselben gespeicherten Stand, keine Kopie. Bereits geöffnete Ansichten übernehmen Änderungen mit **Aktuellen Stand laden**. Im Auftrittsmodus übernimmt **Liedliste → Setliste aktualisieren** die aktuelle Reihenfolge und Notizen. Die gerade angezeigte Position bleibt anhand ihrer Eintrags-ID erhalten; wurde sie entfernt, wird die nächstgelegene verbleibende Position angezeigt. Ohne manuelle Aktualisierung bleibt der geladene Stand stabil. Beim Liedwechsel wird die aktuelle Datei erneut angefragt.
 
 Unter **Setliste teilen → Deine erstellten Links → Widerrufen** beendet der Ersteller den weiteren Zugriff über den jeweiligen Link. Jeder verwaltet seine eigenen Links. Bereits angezeigte oder vom Empfänger kopierte Inhalte lassen sich dadurch nicht zurückholen; es gibt kein Hintergrund-Polling. Beim nächsten Abruf greifen Widerruf, Ablauf und aktuelle Rechte. Löschen der Setliste entfernt auch ihre Freigaben.
 
@@ -50,6 +50,7 @@ Authentifizierte OCS-Verwaltung unter `/ocs/v2.php/apps/songbook/api/v1`:
 | --- | --- |
 | `GET /s/{token}` | Öffentliche Nextcloud-Seite |
 | `GET /s/{token}/setlist` | Aktuelle Liste; JSON `{ "setlist": … }` |
+| `GET /s/{token}/choices` | Nur Bearbeitungslink: aktuelle lesbare und teilbare Liedmetadaten der zugehörigen Bibliothek |
 | `GET /s/{token}/songs/{songId}` | Aktuell enthaltenes Lied; JSON `{ "song": … }` |
 | `PUT /s/{token}/setlist` | Nur Bearbeitungslink: JSON mit `revision`, `name`, vollständigen `items` |
 

@@ -57,6 +57,11 @@ final class PublicSetlistController extends PublicShareController {
 	public function song(mixed $songId = null): DataResponse { return $this->execute(fn () => $this->shares->song($this->getToken(), $this->input->id($songId))); }
 	#[PublicPage]
 	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[AnonRateLimit(limit: 60, period: 60)]
+	public function choices(): DataResponse { return $this->execute(fn () => $this->shares->choices($this->getToken())); }
+	#[PublicPage]
+	#[NoAdminRequired]
 	#[AnonRateLimit(limit: 60, period: 60)]
 	public function update(mixed $revision = null, mixed $name = '', mixed $items = null): DataResponse { return $this->execute(fn () => $this->shares->update($this->getToken(), $this->input->id($revision), $name, $items)); }
 }

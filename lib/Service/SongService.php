@@ -83,7 +83,15 @@ final class SongService {
 		if (!mb_check_encoding($search, 'UTF-8') || mb_strlen($search, 'UTF-8') > 200 || !in_array($sort, ['title', 'artist', 'key'], true)) {
 			throw new ApiException('Ungültige Suche oder Sortierung.', 400);
 		}
-		$folder = $this->libraries->resolve($libraryId);
+		return $this->listFolder($libraryId, $this->libraries->resolve($libraryId), $search, $sort);
+	}
+
+	/** Called only with the current mount resolved by an editable public setlist grant. */
+	public function sharedListing(int $libraryId, Folder $folder): array {
+		return $this->listFolder($libraryId, $folder, '', 'title', true);
+	}
+
+	private function listFolder(int $libraryId, Folder $folder, string $search, string $sort, bool $shared = false): array {
 		$nodes = $folder->getDirectoryListing();
 		if (count($nodes) > self::MAX_ENTRIES) {
 			throw new ApiException('Die Bibliothek enthält mehr als 1000 Einträge. Wähle einen kleineren Ordner.', 413);
@@ -94,6 +102,7 @@ final class SongService {
 			if (!$node instanceof File || !$node->isReadable() || !$this->chordpro->supported($node->getName())) {
 				continue;
 			}
+			if ($shared && (!$node->isShareable() || (int)$node->getParent()->getId() !== (int)$folder->getId())) { continue; }
 			try {
 				$song = $this->indexFile($libraryId, $node);
 				if ($search === '' || mb_stripos($song['title'] . "\n" . $song['artist'] . "\n" . $song['key'] . "\n" . $song['filename'], $search, 0, 'UTF-8') !== false) {

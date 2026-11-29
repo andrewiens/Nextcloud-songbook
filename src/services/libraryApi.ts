@@ -30,7 +30,7 @@ export function isSong(value: unknown): value is Song {
   return object(value) && positiveId(value.id) && positiveId(value.fileId)
     && ['filename', 'title', 'artist', 'key', 'version'].every(key => typeof value[key] === 'string')
 }
-function songListing(value: unknown): value is SongListing {
+export function songListing(value: unknown): value is SongListing {
   return object(value) && Array.isArray(value.songs) && value.songs.every(isSong)
     && Array.isArray(value.warnings) && value.warnings.every(item => typeof item === 'string')
 }

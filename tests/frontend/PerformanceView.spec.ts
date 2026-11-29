@@ -2,13 +2,13 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import PerformanceView from '../../src/components/PerformanceView.vue'
-import { LibraryApiError, openSong } from '../../src/services/libraryApi'
-import { openSetlist, type Setlist } from '../../src/services/setlistApi'
-import { openSharedSetlist, openSharedSong } from '../../src/services/shareApi'
+import { LibraryApiError, listSongs, openSong } from '../../src/services/libraryApi'
+import { openSetlist, saveSetlist, type Setlist } from '../../src/services/setlistApi'
+import { listSharedSongs, openSharedSetlist, openSharedSong, saveSharedSetlist } from '../../src/services/shareApi'
 
-vi.mock('../../src/services/libraryApi', async original => ({ ...await original<object>(), openSong: vi.fn() }))
-vi.mock('../../src/services/setlistApi', () => ({ openSetlist: vi.fn() }))
-vi.mock('../../src/services/shareApi', () => ({ openSharedSetlist: vi.fn(), openSharedSong: vi.fn() }))
+vi.mock('../../src/services/libraryApi', async original => ({ ...await original<object>(), listSongs: vi.fn(), openSong: vi.fn() }))
+vi.mock('../../src/services/setlistApi', () => ({ openSetlist: vi.fn(), saveSetlist: vi.fn() }))
+vi.mock('../../src/services/shareApi', () => ({ listSharedSongs: vi.fn(), openSharedSetlist: vi.fn(), openSharedSong: vi.fn(), saveSharedSetlist: vi.fn() }))
 vi.mock('@nextcloud/vue/components/NcButton', () => ({ default: { template: '<button><slot /></button>' } }))
 const song = { id: 7, fileId: 70, title: 'Abendklang', filename: 'test.cho', artist: 'Testband', key: 'G', version: 'v1', content: '[G]Test', revision: 'a'.repeat(64), canEdit: false }
 const setlist: Setlist = { id: 1, libraryId: 2, name: 'Freitag', revision: 3, createdAt: 1, updatedAt: 2, canEdit: false, items: [
@@ -45,6 +45,77 @@ beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); fullElement = null;
 afterEach(() => { wrapper?.unmount(); vi.restoreAllMocks(); document.body.innerHTML = '' })
 
 describe('performance reading view', () => {
+  it('refreshes the setlist while retaining the active occurrence, and falls back when removed', async () => {
+    await open(11); await click('Liedliste umschalten')
+    vi.mocked(openSetlist).mockResolvedValue({ ...setlist, revision: 4, items: [setlist.items[1]!, setlist.items[0]!] })
+    await click('Setliste aktualisieren')
+    expect(document.body.textContent).toContain('Position 1 / 2')
+    expect(document.querySelector('.songbook-performance-note')?.textContent).toBe('Zugabe')
+    expect(wrapper.emitted('updated')?.at(-1)?.[0]).toMatchObject({ revision: 4 })
+    vi.mocked(openSetlist).mockResolvedValue({ ...setlist, revision: 5, items: [setlist.items[0]!] })
+    await click('Setliste aktualisieren')
+    expect(document.querySelector('.songbook-performance-note')?.textContent).toBe('Intro')
+  })
+  it('persists reordering with stable IDs and keeps the displayed song and notes', async () => {
+    vi.mocked(openSetlist).mockResolvedValue({ ...setlist, canEdit: true })
+    await open(11); await click('Liedliste umschalten'); await click('Reihenfolge ändern')
+    vi.mocked(saveSetlist).mockResolvedValue({ ...setlist, canEdit: true, revision: 4, items: [setlist.items[1]!, setlist.items[0]!] })
+    await click('Position 2 nach oben')
+    expect(saveSetlist).toHaveBeenCalledWith(1, 3, 'Freitag', [{ id: 11, songId: 7, notes: 'Zugabe' }, { id: 10, songId: 7, notes: 'Intro' }])
+    expect(document.body.textContent).toContain('Position 1 / 2')
+    expect(document.querySelector('.songbook-performance-note')?.textContent).toBe('Zugabe')
+    expect(openSong).toHaveBeenCalledTimes(1)
+    expect(document.body.textContent).toContain('Reihenfolge gespeichert.')
+  })
+  it('adds library songs for guest editors and saves through the public grant', async () => {
+    const token = 'a'.repeat(64)
+    const newSong = { ...song, id: 8, title: 'Neuer Morgen' }
+    vi.mocked(openSharedSetlist).mockResolvedValue({ ...setlist, canEdit: true })
+    vi.mocked(openSharedSong).mockResolvedValue(song)
+    vi.mocked(listSharedSongs).mockResolvedValue({ songs: [newSong], warnings: [] })
+    vi.mocked(saveSharedSetlist).mockResolvedValue({ ...setlist, canEdit: true, revision: 4, items: [...setlist.items, { id: 12, songId: 8, position: 2, notes: '', song: newSong }] })
+    wrapper = mount(PerformanceView, { attachTo: document.body, props: { setlistId: 1, publicToken: token } }); await flushPromises()
+    await click('Liedliste umschalten'); await click('+ Lieder hinzufügen'); await click('Neuer Morgen hinzufügen')
+    expect(listSharedSongs).toHaveBeenCalledWith(token, expect.any(AbortSignal))
+    expect(listSongs).not.toHaveBeenCalled(); expect(saveSetlist).not.toHaveBeenCalled()
+    expect(saveSharedSetlist).toHaveBeenCalledWith(token, 3, 'Freitag', [{ id: 10, songId: 7, notes: 'Intro' }, { id: 11, songId: 7, notes: 'Zugabe' }, { songId: 8, notes: '' }])
+    expect(document.body.textContent).toContain('Position 1 / 3')
+    expect(document.body.textContent).toContain('hinzugefügt und gespeichert')
+    await click('Liedliste anzeigen')
+    expect(document.querySelector('[aria-label="Position 3: Neuer Morgen"]')).not.toBeNull()
+  })
+  it('requires a refresh after a conflict without replacing the current order', async () => {
+    vi.mocked(openSetlist).mockResolvedValue({ ...setlist, canEdit: true })
+    vi.mocked(saveSetlist).mockRejectedValue(new LibraryApiError(409))
+    await open(); await click('Liedliste umschalten'); await click('Reihenfolge ändern'); await click('Position 1 nach unten')
+    expect(document.body.textContent).toContain('inzwischen geändert')
+    expect(document.querySelector('.songbook-performance-note')?.textContent).toBe('Intro')
+    expect(document.querySelector<HTMLButtonElement>('[aria-label="Position 1 nach unten"]')?.disabled).toBe(true)
+    await click('Setliste aktualisieren')
+    expect(document.querySelector('[role="alert"]')).toBeNull()
+    expect([...document.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Reihenfolge ändern')?.disabled).toBe(false)
+  })
+  it('blocks duplicate writes, refresh and closing until a pending save completes', async () => {
+    let resolve!: (value: Setlist) => void
+    vi.mocked(openSetlist).mockResolvedValue({ ...setlist, canEdit: true })
+    vi.mocked(saveSetlist).mockImplementationOnce(() => new Promise(done => { resolve = done }))
+    await open(); await click('Liedliste umschalten'); await click('Reihenfolge ändern'); await click('Position 1 nach unten')
+    await click('Position 1 nach unten'); await click('Setliste aktualisieren'); await click('Auftritt beenden')
+    expect(saveSetlist).toHaveBeenCalledTimes(1); expect(openSetlist).toHaveBeenCalledTimes(1)
+    expect(wrapper.emitted('close')).toBeUndefined()
+    resolve({ ...setlist, canEdit: true, revision: 4 }); await flushPromises()
+    await click('Auftritt beenden'); expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+  it('keeps edit and add controls out of read links and respects the 200 item limit', async () => {
+    await open(); await click('Liedliste umschalten')
+    expect(document.body.textContent).not.toContain('+ Lieder hinzufügen')
+    expect(document.body.textContent).not.toContain('Reihenfolge ändern')
+    wrapper.unmount()
+    vi.mocked(openSetlist).mockResolvedValue({ ...setlist, canEdit: true, items: Array.from({ length: 200 }, (_, i) => ({ ...setlist.items[0]!, id: i + 1, position: i })) })
+    await open(); await click('Liedliste umschalten')
+    expect([...document.querySelectorAll('button')].find(b => b.textContent?.trim() === '+ Lieder hinzufügen')?.disabled).toBe(true)
+    expect(listSongs).not.toHaveBeenCalled()
+  })
   it('opens the left song list, distinguishes repeated positions and marks the current song', async () => {
     await open()
     expect(document.querySelector('nav')).toBeNull()

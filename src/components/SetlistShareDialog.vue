@@ -76,7 +76,7 @@ onBeforeUnmount(() => request.abort())
     @closing="emit('close')"
   >
     <div class="songbook-share-dialog">
-      <p>Jeder mit dem Link kann diese Setliste und ihre enthaltenen Lieder ohne Anmeldung öffnen. Die übrige Bibliothek bleibt privat.</p>
+      <p>Jeder mit dem Link kann diese Setliste und ihre enthaltenen Lieder ohne Anmeldung öffnen. Ein Bearbeitungslink erlaubt zusätzlich die Liedauswahl aus der zugehörigen Bibliothek und das Hinzufügen zur Setliste.</p>
       <p
         v-if="error"
         class="songbook-error"
@@ -100,7 +100,7 @@ onBeforeUnmount(() => request.abort())
           <option
             value="edit"
             :disabled="!canEdit"
-          >Bearbeiten – Name, Reihenfolge und Notizen</option>
+          >Bearbeiten – einschließlich Lieder hinzufügen</option>
         </select>
       </label>
       <label

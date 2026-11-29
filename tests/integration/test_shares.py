@@ -13,7 +13,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from test_http import CONFIG, request, csrf_token
-from test_library import LibraryFixture, api, success, SHARES
+from test_library import LibraryFixture, api, success, SHARES, raw_request, dav_path
 import test_setlists as helpers
 
 
@@ -78,6 +78,7 @@ class SetlistShareHttpTest(LibraryFixture):
         self.assertFalse(body['song']['canEdit'])
         self.assertEqual(self.public(path, '/songs/' + str(private['id']))[0], 404)
         self.assertEqual(self.public(path, '/songs/999999999')[0], 404)
+        self.assertEqual(self.public(path, '/choices')[0], 403)
         for suffix in ('/songs', '/libraries', '/shares'):
             self.assertIn(self.public(path, suffix)[0], (404, 405))
 
@@ -110,15 +111,60 @@ class SetlistShareHttpTest(LibraryFixture):
 
     def test_invalid_edits_are_atomic_and_removed_songs_lose_access(self):
         current, song = self.fixture('validation')
-        private = self.import_song('link-private.cho')
         foreign = self.update(self.create('Other'), [{'songId': song['id']}])
         path, _ = self.link(current, 'edit')
         guest = self.guest(path)
-        for items in ([{'songId': private['id']}], self.inputs(foreign['items']), self.inputs(current['items']) * 2):
-            self.assertIn(self.public(path, data={'revision': current['revision'], 'name': 'No', 'items': items}, guest=guest)[0], (400, 403))
+        for items in ([{'songId': 999999999}], self.inputs(foreign['items']), self.inputs(current['items']) * 2):
+            self.assertIn(self.public(path, data={'revision': current['revision'], 'name': 'No', 'items': items}, guest=guest)[0], (400, 403, 404))
             self.assertEqual(self.read(current['id']), current)
         self.assertEqual(self.public(path, data={'revision': current['revision'], 'name': current['name'], 'items': []}, guest=guest)[0], 200)
         self.assertEqual(self.public(path, '/songs/' + str(song['id']))[0], 404)
+
+    def test_edit_link_lists_library_and_adds_new_songs_to_an_empty_setlist(self):
+        current = self.create('Empty guest setlist')
+        path, share_id = self.link(current, 'edit')
+        guest = self.guest(path)
+        # A file created after the link, without a prior Songbook index entry.
+        filename = 'fresh-guest-choice.cho'
+        source = self.source('Fresh guest choice')
+        status, _, _ = raw_request(dav_path(self.owner, self.folder_name + '/' + filename), credentials=self.owner,
+                                    method='PUT', body=source.encode())
+        self.assertIn(status, (201, 204))
+        status, body, headers = self.public(path, '/choices')
+        self.assertEqual(status, 200)
+        self.assertIn('no-store', headers.get('Cache-Control', ''))
+        fresh = next(song for song in body['songs'] if song['filename'] == filename)
+        self.assertNotIn('content', fresh)
+        self.assertEqual(self.public(path, '/songs/' + str(fresh['id']))[0], 404)
+        data = {'revision': current['revision'], 'name': current['name'], 'items': [{'songId': fresh['id'], 'notes': 'Added by guest'}]}
+        self.assertIn(self.public(path, data=data)[0], (403, 412))
+        status, body, _ = self.public(path, data=data, guest=guest)
+        self.assertEqual(status, 200)
+        self.assertEqual(body['setlist']['items'][0]['song']['title'], 'Fresh guest choice')
+        self.assertEqual(self.public(path, '/songs/' + str(fresh['id']))[1]['song']['content'], source)
+        read_path, _ = self.link(current)
+        self.assertEqual(self.public(read_path, '/choices')[0], 403)
+        self.assertEqual(self.public(read_path, '/songs/' + str(fresh['id']))[0], 200)
+        success(api('/setlists/' + str(current['id']) + '/shares/' + str(share_id), self.owner, method='DELETE'))
+        self.assertEqual(self.public(path, '/choices')[0], 404)
+
+    def test_edit_link_cannot_choose_or_add_songs_from_another_library(self):
+        current, _ = self.fixture('scope')
+        other_folder = self.folder_name + '-private'
+        self.assertEqual(raw_request(dav_path(self.owner, other_folder), credentials=self.owner, method='MKCOL')[0], 201)
+        folder = next(f for f in success(api('/folders', self.owner))['folders'] if f['name'] == other_folder)
+        other = success(api('/libraries', self.owner, method='POST', data={'folderId': folder['id'], 'name': 'Other private library'}))['library']
+        self.library_ids.append(other['id'])
+        secret = success(api('/songs', self.owner, method='POST', data={'libraryId': other['id'], 'filename': 'other.cho', 'content': self.source('Other private song')}))['song']
+        path, _ = self.link(current, 'edit')
+        guest = self.guest(path)
+        status, body, _ = self.public(path, '/choices?libraryId=' + str(other['id']))
+        self.assertEqual(status, 200)
+        self.assertNotIn(secret['id'], [song['id'] for song in body['songs']])
+        data = {'revision': current['revision'], 'name': 'Attempt', 'items': self.inputs(current['items']) + [{'songId': secret['id']}]}
+        self.assertEqual(self.public(path, data=data, guest=guest)[0], 404)
+        self.assertEqual(self.read(current['id']), current)
+        self.assertEqual(self.public(path, '/songs/' + str(secret['id']))[0], 404)
 
     def test_concurrent_guest_edits_detect_conflicts(self):
         current, _ = self.fixture('race')

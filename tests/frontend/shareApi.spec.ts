@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { beforeEach, expect, it, vi } from 'vitest'
 import axios from '@nextcloud/axios'
-import { createShare, openSharedSetlist, openSharedSong, saveSharedSetlist } from '../../src/services/shareApi'
+import { createShare, listSharedSongs, openSharedSetlist, openSharedSong, saveSharedSetlist } from '../../src/services/shareApi'
 vi.mock('@nextcloud/axios', () => ({ default: { get: vi.fn(), put: vi.fn(), post: vi.fn() } }))
 vi.mock('@nextcloud/router', () => ({ generateUrl: (path: string) => `/nextcloud${path}`, generateOcsUrl: (path: string) => `/nextcloud/ocs/v2.php${path}` }))
 const token = 'a'.repeat(64)
@@ -34,4 +34,12 @@ it('rejects unexpected link permissions and non-http generated URLs', async () =
     vi.mocked(axios.post).mockResolvedValue({ data: { ocs: { meta: { status: 'ok' }, data: result } } })
     await expect(createShare(1, 'read', 30)).rejects.toMatchObject({ status: 502 })
   }
+})
+
+it('loads and validates the edit-link library choices through the scoped endpoint', async () => {
+  vi.mocked(axios.get).mockResolvedValue({ data: { songs: [], warnings: [] } })
+  await expect(listSharedSongs(token)).resolves.toEqual({ songs: [], warnings: [] })
+  expect(axios.get).toHaveBeenCalledWith(`/nextcloud/apps/songbook/s/${token}/choices`, expect.any(Object))
+  vi.mocked(axios.get).mockResolvedValue({ data: { songs: [{ id: 1 }], warnings: [] } })
+  await expect(listSharedSongs(token)).rejects.toMatchObject({ status: 502 })
 })

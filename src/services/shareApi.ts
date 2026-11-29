@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import axios from '@nextcloud/axios'
 import { generateUrl } from '@nextcloud/router'
-import { LibraryApiError, requestOcs, songContent, type SongContent } from './libraryApi'
+import { LibraryApiError, requestOcs, songContent, songListing, type SongContent, type SongListing } from './libraryApi'
 import { detail, type ItemInput, type Setlist } from './setlistApi'
 
 export interface SetlistShare { id: number; permission: 'read' | 'edit'; createdAt: number; expiresAt: number }
@@ -44,4 +44,7 @@ export async function saveSharedSetlist(token: string, revision: number, name: s
 }
 export async function openSharedSong(token: string, id: number, signal?: AbortSignal): Promise<SongContent> {
   return (await publicRequest(token, `songs/${id}`, songContent, signal)).song
+}
+export function listSharedSongs(token: string, signal?: AbortSignal): Promise<SongListing> {
+  return publicRequest(token, 'choices', songListing, signal)
 }

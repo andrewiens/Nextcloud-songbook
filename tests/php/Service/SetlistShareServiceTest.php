@@ -7,7 +7,7 @@ use OCA\Songbook\Db\{Catalog, SetlistStore, SetlistShareStore};
 use OCA\Songbook\Exception\ApiException;
 use OCA\Songbook\Service\{ChordProService, ImportWriter, LibraryService, PermissionService, SetlistInput, SetlistShareService, SongService, SongWriter};
 use OCP\EventDispatcher\IEventDispatcher;
-use OCP\Files\{Folder, IRootFolder};
+use OCP\Files\{File, Folder, IRootFolder};
 use OCP\{IConfig, IUser, IUserManager, IURLGenerator};
 use OCP\Share\IManager;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -25,6 +25,7 @@ final class SetlistShareServiceTest extends TestCase {
 		$permissions = $this->createMock(PermissionService::class);
 		$permissions->method('uid')->willReturn('creator');
 		$folder = $this->createMock(Folder::class);
+		$folder->method('getId')->willReturn(42);
 		$folder->method('isReadable')->willReturn($options['read'] ?? true);
 		$folder->method('isShareable')->willReturn($options['share'] ?? true);
 		$folder->method('isUpdateable')->willReturn($options['update'] ?? true);
@@ -50,7 +51,37 @@ final class SetlistShareServiceTest extends TestCase {
 		$chordpro = new ChordProService();
 		$events = $this->createMock(IEventDispatcher::class);
 		$songs = new SongService($catalog, new LibraryService($catalog, $permissions), $chordpro, new ImportWriter($events), new SongWriter($chordpro, $events, $this->createMock(IConfig::class)));
-		return [new SetlistShareService($shares, $lists, $catalog, $permissions, $root, $users, $policy, $songs, new SetlistInput(), $urls), $shares];
+		return [new SetlistShareService($shares, $lists, $catalog, $permissions, $root, $users, $policy, $songs, new SetlistInput(), $urls), $shares, $catalog, $folder];
+	}
+
+	public function testReadLinkCannotListLibraryChoices(): void {
+		[$service, , , $folder] = $this->service();
+		$folder->expects(self::never())->method('getDirectoryListing');
+		$this->expectException(ApiException::class); $this->expectExceptionCode(403);
+		$service->choices(str_repeat('a', 64));
+	}
+	public function testChoicesExcludeUnreadableUnshareableAndNestedFiles(): void {
+		[$service, , $catalog, $folder] = $this->service([], ['permission' => 'edit']);
+		$files = [];
+		foreach ([[false, true, 42], [true, false, 42], [true, true, 99]] as [$read, $share, $parentId]) {
+			$file = $this->createMock(File::class);
+			$file->method('isReadable')->willReturn($read);
+			$file->method('isShareable')->willReturn($share);
+			$file->method('getName')->willReturn('restricted.cho');
+			$parent = $this->createMock(Folder::class); $parent->method('getId')->willReturn($parentId);
+			$file->method('getParent')->willReturn($parent);
+			$file->expects(self::never())->method('fopen');
+			$files[] = $file;
+		}
+		$catalog->expects(self::never())->method('saveSong');
+		$folder->method('getDirectoryListing')->willReturn($files);
+		self::assertSame(['songs' => [], 'warnings' => []], $service->choices(str_repeat('a', 64)));
+	}
+	public function testEditChoicesRequireCurrentSharingAndUpdateRights(): void {
+		[$service, , , $folder] = $this->service(['update' => false], ['permission' => 'edit']);
+		$folder->expects(self::never())->method('getDirectoryListing');
+		$this->expectException(ApiException::class); $this->expectExceptionCode(403);
+		$service->choices(str_repeat('a', 64));
 	}
 
 	public function testStoresOnlyHashAndCapsUnlimitedLinkWithServerExpiry(): void {

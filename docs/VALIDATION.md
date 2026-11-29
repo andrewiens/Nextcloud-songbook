@@ -1,45 +1,54 @@
-# Prüfbericht – Navigation im Auftrittsmodus
+# Prüfbericht – Setlistenbearbeitung im Auftritt
 
-Stand: **29.11.2026**, Songbook **0.5.2-dev2**. Die Liedauswahl befindet sich jetzt in einer aufklappbaren Navigation links. Unten wechseln kompakte Pfeile zwischen den Positionen. Die gemeinsame Komponente gilt für angemeldete Nutzer und öffentliche Setlisten-Links. Bedienung: [PHASE5.md](PHASE5.md).
+Stand: **29.11.2026**, Songbook **0.5.3-dev3**. **+ Lieder hinzufügen** öffnet die Bibliotheksauswahl in der Setlistenansicht und unten in der Auftrittsnavigation. Dort stehen zusätzlich **Reihenfolge ändern** und **Setliste aktualisieren** bereit. Auch bestehende öffentliche Bearbeitungslinks können jetzt Lieder derselben Bibliothek ergänzen. Bedienung: [PHASE5.md](PHASE5.md), Rechte: [SHARING.md](SHARING.md).
 
-## Automatisierte lokale Prüfungen
+## Lokale automatisierte Prüfungen
 
-Nextcloud **35.0.2**, PHP **8.5.12**, SQLite und Node **24** in der bestehenden Docker-Umgebung. Upgrade auf 0.5.2-dev2 erfolgreich. Keine neuen Paketabhängigkeiten, Backend-Endpunkte oder Migrationen.
+Nextcloud **35.0.2**, PHP **8.5.12**, SQLite und Node **24** in Docker. Upgrade auf 0.5.3-dev3 erfolgreich; keine neuen Paketabhängigkeiten oder Datenbankmigrationen.
 
 | Prüfung | Ergebnis |
 | --- | --- |
-| Frontend/Vitest | **92 Tests bestanden**, 13 Dateien |
-| Davon Auftrittsmodus | **16 Tests bestanden**, einschließlich Menü, mobiler Auswahl, Fokus und Escape |
-| ESLint mit `--max-warnings=0` | Erfolgreich |
-| TypeScript | Erfolgreich |
-| Produktionsbuild | Erfolgreich |
+| Frontend/Vitest | **99 Tests bestanden**, 13 Dateien; davon 22 für den Auftrittsmodus |
+| PHP/PHPUnit | **84 Tests bestanden**, 393 Assertions |
+| HTTP: Anmeldung, Assets, CSRF | **6 Tests bestanden** |
+| Bibliothek und Liededitor | **18 Tests bestanden** |
+| Authentifizierte Setlisten | **8 Tests bestanden** |
+| Anonyme Freigaben | **10 Tests bestanden** |
+| ESLint, TypeScript, Produktionsbuild, PHP-Syntax | Erfolgreich |
 | `git diff --check` | Erfolgreich |
 
-Die neuen Prüfungen unterscheiden wiederholte Liedpositionen samt Notizen, markieren die aktuelle Position und prüfen das automatische Zuklappen auf schmalen Displays. Nach dem Schließen ist das Liedblatt wieder bedienbar und der Fokus kehrt zur Menüschaltfläche zurück. Escape schließt zuerst die Liedliste und anschließend den Auftritt; Pfeiltasten im Menü lösen keinen unbeabsichtigten Liedwechsel aus. Die bestehenden Tests decken weiterhin öffentliche API-Aufrufe, Fehlerfälle, verspätete Antworten, Schriftgröße und Vollbild ab.
+Insgesamt **225 unterschiedliche Tests**. Die [GitHub-Pipeline](https://github.com/andrewiens/Nextcloud-songbook/actions/workflows/ci.yml) prüft denselben Testbestand bei jedem Push zusätzlich mit PHP 8.3/8.4/8.5 und einer frischen Nextcloud-Installation. Zwei lokale Freigabeläufe wurden durch die zwischenzeitliche App-Versionsaktivierung unterbrochen; nach abgeschlossenem Upgrade lief die gesamte Freigabesuite erfolgreich. Die dabei verbliebenen temporären Konten wurden gezielt bereinigt.
 
-Die [GitHub-Pipeline](https://github.com/andrewiens/Nextcloud-songbook/actions/workflows/ci.yml) prüft bei jedem Push außerdem PHP 8.3/8.4/8.5 und die HTTP-Suiten gegen eine frische Nextcloud-Installation. Der gesamte aktuelle Testbestand umfasst **213 unterschiedliche Tests**: 92 Frontend, 81 PHP, 6 HTTP-Grundlagen, 18 Bibliothek/Editor, 8 authentifizierte Setlisten und 8 öffentliche Freigaben. Die PHP-Suite läuft auf jeder der drei PHP-Versionen.
+Geprüfte Änderungen:
+
+- Ergänzen und Umordnen im Auftritt speichern mit der aktuellen Setlistenrevision. Die aktive Eintrags-ID und ihre Notiz bleiben erhalten; eine erfolgreiche Verschiebung lädt das unveränderte Lied nicht erneut.
+- Während einer Schreibanfrage sind weitere Schreibzugriffe, Aktualisieren und Schließen gesperrt. Ein Konflikt übernimmt keine optimistische Änderung und verlangt Neuladen. Die zurückgegebene Liste synchronisiert den übergeordneten Setlisteneditor.
+- Manuelles Aktualisieren erhält die aktive Position auch nach einer Umordnung. Nach deren Entfernen wird eine verbleibende Position geöffnet. Abbruchsignale schützen weiter vor verspäteten Liedantworten.
+- Bearbeitungslinks laden die Liedauswahl über den neuen, tokengebundenen `choices`-Endpunkt. Eine nachträglich angelegte, noch nicht indizierte Datei lässt sich auch zu einer leeren Setliste hinzufügen. Die Originaldatei bleibt unverändert.
+- Ansichtslinks erhalten HTTP 403 für die Auswahl. Dateien einer anderen Bibliothek werden weder aufgelistet noch als neue Position akzeptiert, auch nicht über manipulierte Bibliotheksparameter. Nicht lesbare, nicht teilbare und verschachtelte Dateien sind ausgeschlossen.
+- Liedquelltext ist über den Link erst nach Aufnahme in die gespeicherte Setliste verfügbar. CSRF-Schutz, Widerruf, aktuelle Rechte, atomare Validierung und konkurrierende Gaständerungen bleiben geprüft.
 
 ## Browserprüfung
 
-Die Prüfung verwendete ausschließlich die eigene Bibliothek „Navigations-Prüfung“ mit zwei selbst verfassten Liedern und der dreiteiligen Testsetliste „Freitagsprobe“. Vorhandene Lieder und Band-Setlisten wurden nicht verändert. Browserprüfung im eingebetteten Browser mit unterschiedlichen Viewport-Größen.
+Eigene Testbibliothek „Livebearbeitungs-Prüfung“ mit drei selbst verfassten Liedern und „Freitagsprobe“. Keine vorhandenen Bandlieder oder Setlisten wurden verändert.
 
-| Ansicht | Beobachtetes Ergebnis |
+| Ansicht | Beobachtung |
 | --- | --- |
-| Desktop, 1280 × 720 | Linke Navigation mit 280 px Breite; Einträge nutzen die gesamte Listenbreite, aktive Position hervorgehoben; direkte Auswahl lässt die Liste offen |
-| Tablet, 768 × 1024 | Navigation überlagert das Liedblatt mit 300 px Breite; verdecktes Liedblatt ist inaktiv; Auswahl schließt das Menü und stellt Fokus sowie Bedienbarkeit wieder her |
-| Wechsel Desktop → Tablet | Das bereits geöffnete Menü wechselt ins überlagernde Layout und sperrt das verdeckte Liedblatt |
-| Doppelte Liedposition | Position 3 zeigt „Zugabe · Capo 2“ statt der Notiz von Position 1; Weiter-Pfeil am Ende deaktiviert |
-| Pfeilnavigation | Korrekte Folge und Notizen, Zurück-Pfeil am Anfang deaktiviert; beide Pfeile und Aktualisieren-Schaltfläche jeweils **48 × 48 px** |
-| Escape | Erstes Escape klappt das Menü zu, zweites beendet den Auftritt; Fokus kehrt zu „Auftritt starten“ zurück |
-| Schmales Display, 360 × 800 | Kein horizontaler Seiten-/Liedblattüberlauf; alle **52 Akkordanker mit 0 px horizontaler Abweichung** zur zugehörigen Textstelle |
-| Öffentlicher Auftritt, 768 × 1024 | Direkter Sprung zur Zugabe, automatisches Zuklappen und Zurück-Pfeil zur zweiten Position erfolgreich |
+| Öffentliche Bearbeitung, 1280 × 720 | **+ Lieder hinzufügen** fokussiert die Suche; Ergänzen und anschließendes Speichern erfolgreich |
+| Öffentlicher Auftritt, 1280 × 720 | Bislang nicht enthaltenes Bibliothekslied hinzugefügt; Reihenfolge mit Auf-/Ab-Pfeilen gespeichert; aktuelles Lied und Notiz erhalten |
+| Zweite geöffnete Leseansicht | **Setliste aktualisieren** übernimmt die geänderte Folge und zusätzliche Position; dasselbe Lied bleibt an seiner neuen Position geöffnet; keine Bearbeitungsaktionen sichtbar |
+| Tablet-Viewport, 768 × 1024 | Liedsuche und feste Aktionen unten vollständig sichtbar; Liedauswahl klappt das überlagernde Menü zu und gibt das Liedblatt wieder frei |
+| Schmales Display, 360 × 800 | Kein horizontaler Überlauf; Menüaktionen enden oberhalb der Fußzeile; Liedliste separat scrollbar |
+| Akkordausrichtung, 360 × 800 | **52 Akkordanker, 0 px horizontale Abweichung** zur jeweiligen Textstelle |
 
-Nachweise: [Desktop](screenshots/performance-navigation-desktop.jpg), [Tablet](screenshots/performance-navigation-tablet.jpg).
+Nachweise: [Umordnen im Auftritt](screenshots/performance-edit-desktop.jpg), [Liedauswahl auf Tablet-Größe](screenshots/performance-add-tablet.jpg).
 
-Bei der Browserprüfung wurde eine Kollision mit Nextclouds allgemeinen Schaltflächenstilen korrigiert: Die Menüeinträge füllen nun zuverlässig ihre Zeile. Akkordparser und Liedblatt-Rendering bleiben unverändert. Die synthetische Testsetliste, ihr Ansichtslink und die beiden Testdateien wurden nach der Prüfung entfernt; unerreichbare Bibliotheksmetadaten können im Index verbleiben.
+Nextclouds öffentliche Seiten positionieren allgemeine `footer`-Elemente fest am Bildschirmrand. Die App überschreibt diese Regel innerhalb des Auftrittsmodus gezielt, damit die Fußnavigation im Layout bleibt und den Aktualisieren-Button nicht überdeckt. Die finale Browsermessung bestätigt eine angrenzende, nicht überlagernde Fußzeile.
+
+Die synthetische Testsetliste, beide Testlinks und ihre Dateien wurden nach der Prüfung entfernt. Temporäre Integrationstestkonten wurden bereinigt; unerreichbare Bibliotheksmetadaten können im Index verbleiben.
 
 ## Grenzen und vorherige Prüfstände
 
-Die Viewport-Prüfung ersetzt keine physischen iPad-/Android-Tests. Gerätefreigabe, Signierung und Veröffentlichung gehören weiterhin zur Phase 6. Die vorhandenen moderaten npm-Audit-Befunde und zwei fehlenden Nextcloud-Core-Indizes sind im vorherigen Bericht dokumentiert. Diese UI-Änderung aktualisiert keine Abhängigkeiten oder Core-Datenbankindizes. Separat vorbereitete lokale HTTPS-/Docker-Anpassungen gehören nicht zu diesem Commit.
+Viewport-Tests ersetzen keine physischen iPad-/Android-Tests. Offline-Nutzung, Gerätefreigabe, Signierung und Store-Veröffentlichung bleiben außerhalb dieser Erweiterung. Bekannte moderate npm-Audit-Befunde und zwei fehlende Nextcloud-Core-Indizes sind im [Freigabebericht](VALIDATION_SHARING.md) dokumentiert. Separat vorbereitete lokale HTTPS-/Docker-Anpassungen sind nicht Bestandteil dieses Commits.
 
-Vorherige Prüfstände: [Öffentliche Setlisten-Links, 28.11.2026](VALIDATION_SHARING.md), [Phase 5](VALIDATION_PHASE5.md).
+Vorherige Prüfstände: [Aufklappbare Navigation](VALIDATION_NAVIGATION.md), [Öffentliche Links](VALIDATION_SHARING.md), [Phase 5](VALIDATION_PHASE5.md).

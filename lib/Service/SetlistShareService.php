@@ -129,13 +129,16 @@ final class SetlistShareService {
 		return ['song' => $this->songs->shared($id, (int)$snapshot['row']['library_id'], $folder, true)];
 	}
 
+	public function choices(string $token): array {
+		[, $snapshot, $folder] = $this->context($token, true);
+		return $this->songs->sharedListing((int)$snapshot['row']['library_id'], $folder);
+	}
+
 	public function update(string $token, int $revision, mixed $name, mixed $items): array {
 		[, $snapshot, $folder] = $this->context($token, true);
 		$row = $snapshot['row'];
 		if ((int)$row['revision'] !== $revision) { throw new ApiException('Die Setliste wurde inzwischen geändert. Bitte neu laden.', 409); }
-		$allowed = array_map('intval', array_column($snapshot['items'], 'song_id'));
-		$validItems = $this->input->items($items, $snapshot['items'], function (int $songId) use ($allowed, $row, $folder): void {
-			if (!in_array($songId, $allowed, true)) { throw new ApiException('Über diesen Link können nur bereits enthaltene Lieder verwendet werden.', 403); }
+		$validItems = $this->input->items($items, $snapshot['items'], function (int $songId) use ($row, $folder): void {
 			$this->songs->shared($songId, (int)$row['library_id'], $folder);
 		});
 		$this->setlists->replace((int)$row['id'], $revision, $this->input->name($name), $validItems);
