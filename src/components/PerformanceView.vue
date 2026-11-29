@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import SongSheet from './SongSheet.vue'
 import { LibraryApiError, openSong, type SongContent } from '../services/libraryApi'
@@ -12,6 +12,10 @@ const emit = defineEmits<{ close: [] }>()
 const dialog = ref<HTMLDialogElement>()
 const screen = ref<HTMLElement>()
 const sheetArea = ref<HTMLElement>()
+const songMenu = ref<HTMLElement>()
+const menuOpen = ref(false)
+const compactMenu = ref(false)
+let compactQuery: MediaQueryList | undefined
 const setlist = ref<Setlist>()
 const index = ref(0)
 const song = ref<SongContent>()
@@ -37,6 +41,26 @@ const count = computed(() => setlist.value?.items.length ?? 0)
 const currentTitle = computed(() => song.value?.title || current.value?.song?.title || 'Lied nicht verfügbar')
 let request: AbortController | undefined
 let active = true
+
+function syncMenuLayout(): void { compactMenu.value = compactQuery?.matches ?? false }
+function focusMenuToggle(): void { screen.value?.querySelector<HTMLButtonElement>('.songbook-performance-menu-toggle')?.focus() }
+function closeMenu(): void { menuOpen.value = false; focusMenuToggle() }
+async function toggleMenu(): Promise<void> {
+  if (menuOpen.value) { closeMenu(); return }
+  menuOpen.value = true
+  await nextTick()
+  songMenu.value?.querySelector<HTMLButtonElement>('[aria-current="true"]')?.focus()
+}
+async function chooseSong(position: number): Promise<void> {
+  if (compactMenu.value) closeMenu()
+  await showSong(position)
+}
+function cancelDialog(): void { if (menuOpen.value) closeMenu(); else void close() }
+watch([menuOpen, index], async () => {
+  if (!menuOpen.value) return
+  await nextTick()
+  songMenu.value?.querySelector('[aria-current="true"]')?.scrollIntoView?.({ block: 'nearest' })
+})
 
 function changeFont(delta: number): void {
   fontSize.value = Math.max(16, Math.min(40, fontSize.value + delta))
@@ -102,13 +126,17 @@ async function close(): Promise<void> {
 }
 function keyboard(event: KeyboardEvent): void {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat) return
+  if (event.key === 'Escape' && menuOpen.value) { event.preventDefault(); closeMenu(); return }
   if (event.key === 'Escape' && !fullscreen.value) { event.preventDefault(); void close(); return }
   const target = event.target as HTMLElement | null
-  if (target?.closest('input, select, textarea, [contenteditable="true"]')) return
+  if (target?.closest('input, select, textarea, [contenteditable="true"], .songbook-performance-menu')) return
   if (event.key === 'ArrowLeft' && index.value > 0) { event.preventDefault(); void showSong(index.value - 1) }
   if (event.key === 'ArrowRight' && index.value < count.value - 1) { event.preventDefault(); void showSong(index.value + 1) }
 }
 onMounted(() => {
+  compactQuery = window.matchMedia?.('(max-width: 900px)')
+  syncMenuLayout()
+  compactQuery?.addEventListener('change', syncMenuLayout)
   dialog.value?.showModal()
   fullscreenSupported.value = Boolean(document.fullscreenEnabled && screen.value?.requestFullscreen)
   document.addEventListener('fullscreenchange', syncFullscreen)
@@ -117,6 +145,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   active = false; request?.abort()
   document.removeEventListener('fullscreenchange', syncFullscreen)
+  compactQuery?.removeEventListener('change', syncMenuLayout)
   if (document.fullscreenElement === screen.value) void document.exitFullscreen().catch(() => {})
   if (dialog.value?.open) dialog.value.close()
 })
@@ -128,7 +157,7 @@ onBeforeUnmount(() => {
       ref="dialog"
       class="songbook-performance-dialog"
       aria-label="Auftrittsmodus"
-      @cancel.prevent="close"
+      @cancel.prevent="cancelDialog"
       @keydown="keyboard"
     >
       <div
@@ -137,11 +166,31 @@ onBeforeUnmount(() => {
         :style="{ '--songbook-stage-font': `${fontSize}px` }"
       >
         <header class="songbook-performance-header">
-          <div class="songbook-performance-title">
-            <h1>{{ setlist?.name || 'Auftrittsmodus' }}</h1>
-            <p class="songbook-muted">
-              Leseansicht · Pfeiltasten wechseln das Lied
-            </p>
+          <div class="songbook-performance-heading">
+            <NcButton
+              class="songbook-performance-menu-toggle"
+              aria-label="Liedliste umschalten"
+              aria-controls="songbook-performance-menu"
+              :aria-expanded="menuOpen"
+              @click="toggleMenu"
+            >
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              ><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+              Liedliste
+            </NcButton>
+            <div class="songbook-performance-title">
+              <h1>{{ setlist?.name || 'Auftrittsmodus' }}</h1>
+              <p class="songbook-muted">
+                Leseansicht · Pfeiltasten wechseln das Lied
+              </p>
+            </div>
           </div>
           <div
             class="songbook-performance-tools"
@@ -177,79 +226,153 @@ onBeforeUnmount(() => {
             </NcButton>
           </div>
         </header>
-        <main
-          ref="sheetArea"
-          class="songbook-performance-sheet"
-          :aria-busy="loading"
-          tabindex="0"
-          aria-label="Aktuelles Lied"
-        >
-          <p
-            v-if="fullscreenError"
-            class="songbook-error"
-            role="alert"
+        <div class="songbook-performance-body">
+          <nav
+            v-if="menuOpen"
+            id="songbook-performance-menu"
+            ref="songMenu"
+            class="songbook-performance-menu"
+            aria-label="Liedliste im Auftrittsmodus"
           >
-            {{ fullscreenError }}
-          </p>
-          <p
-            v-if="!fullscreenSupported"
-            class="songbook-muted songbook-fullscreen-hint"
-          >
-            Browser-Vollbild ist hier nicht verfügbar. Du kannst die große Leseansicht verwenden.
-          </p>
-          <div
-            v-if="listError"
-            class="songbook-error"
-            role="alert"
-          >
-            <p>{{ listError }}</p><NcButton @click="load">
-              Setliste erneut laden
-            </NcButton>
-          </div>
-          <template v-else-if="current">
+            <div class="songbook-performance-menu-heading">
+              <h2>Liedliste</h2>
+              <NcButton
+                aria-label="Liedliste schließen"
+                title="Liedliste schließen"
+                class="songbook-performance-arrow"
+                @click="closeMenu"
+              >
+                <svg
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true"
+                ><path d="m14 5-7 7 7 7" /></svg>
+              </NcButton>
+            </div>
+            <ol class="songbook-performance-menu-items">
+              <li
+                v-for="(item, position) in setlist?.items"
+                :key="item.id"
+              >
+                <button
+                  type="button"
+                  class="songbook-performance-menu-song"
+                  :aria-label="`Position ${position + 1}: ${item.song?.title || 'Lied nicht verfügbar'}`"
+                  :aria-current="position === index ? 'true' : undefined"
+                  @click="chooseSong(position)"
+                >
+                  <span class="songbook-performance-menu-number">{{ position + 1 }}.</span>
+                  <span class="songbook-performance-menu-text">
+                    <strong>{{ item.song?.title || 'Lied nicht verfügbar' }}</strong>
+                    <small v-if="item.notes">{{ item.notes }}</small>
+                  </span>
+                </button>
+              </li>
+            </ol>
             <p
-              v-if="current.notes"
-              class="songbook-performance-note"
+              v-if="!count"
+              class="songbook-muted"
             >
-              {{ current.notes }}
+              {{ loading ? 'Setliste wird geladen …' : 'Keine Lieder verfügbar.' }}
             </p>
+          </nav>
+          <button
+            v-if="menuOpen && compactMenu"
+            type="button"
+            class="songbook-performance-menu-backdrop"
+            aria-label="Liedliste zuklappen"
+            tabindex="-1"
+            @click="closeMenu"
+          />
+          <main
+            ref="sheetArea"
+            class="songbook-performance-sheet"
+            :aria-busy="loading"
+            :inert="menuOpen && compactMenu ? true : undefined"
+            tabindex="0"
+            aria-label="Aktuelles Lied"
+          >
             <p
-              v-if="loading"
-              role="status"
-            >
-              Lied wird geladen …
-            </p>
-            <div
-              v-else-if="songError"
+              v-if="fullscreenError"
               class="songbook-error"
               role="alert"
             >
-              <h2>{{ currentTitle }}</h2><p>{{ songError }}</p>
+              {{ fullscreenError }}
+            </p>
+            <p
+              v-if="!fullscreenSupported"
+              class="songbook-muted songbook-fullscreen-hint"
+            >
+              Browser-Vollbild ist hier nicht verfügbar. Du kannst die große Leseansicht verwenden.
+            </p>
+            <div
+              v-if="listError"
+              class="songbook-error"
+              role="alert"
+            >
+              <p>{{ listError }}</p><NcButton @click="load">
+                Setliste erneut laden
+              </NcButton>
             </div>
-            <SongSheet
-              v-else-if="song"
-              :content="song.content"
-              :filename="song.filename"
-            />
-          </template>
-          <p
-            v-else-if="loading"
-            role="status"
-          >
-            Setliste wird geladen …
-          </p>
-          <p v-else>
-            Diese Setliste enthält noch keine Lieder.
-          </p>
-        </main>
+            <template v-else-if="current">
+              <p
+                v-if="current.notes"
+                class="songbook-performance-note"
+              >
+                {{ current.notes }}
+              </p>
+              <p
+                v-if="loading"
+                role="status"
+              >
+                Lied wird geladen …
+              </p>
+              <div
+                v-else-if="songError"
+                class="songbook-error"
+                role="alert"
+              >
+                <h2>{{ currentTitle }}</h2><p>{{ songError }}</p>
+              </div>
+              <SongSheet
+                v-else-if="song"
+                :content="song.content"
+                :filename="song.filename"
+              />
+            </template>
+            <p
+              v-else-if="loading"
+              role="status"
+            >
+              Setliste wird geladen …
+            </p>
+            <p v-else>
+              Diese Setliste enthält noch keine Lieder.
+            </p>
+          </main>
+        </div>
         <footer class="songbook-performance-footer">
           <div class="songbook-performance-navigation">
             <NcButton
               :disabled="!current || index === 0"
+              class="songbook-performance-arrow"
               aria-label="Vorheriges Lied"
+              title="Vorheriges Lied"
               @click="showSong(index - 1)"
             >
-              Zurück
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              ><path d="m14 5-7 7 7 7" /></svg>
             </NcButton>
             <p
               role="status"
@@ -259,40 +382,40 @@ onBeforeUnmount(() => {
             </p>
             <NcButton
               :disabled="!current || index >= count - 1"
+              class="songbook-performance-arrow"
               aria-label="Nächstes Lied"
+              title="Nächstes Lied"
               variant="primary"
               @click="showSong(index + 1)"
             >
-              Weiter
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              ><path d="m10 5 7 7-7 7" /></svg>
             </NcButton>
           </div>
-          <div
-            v-if="current"
-            class="songbook-performance-jump"
+          <NcButton
+            :disabled="loading || !current"
+            class="songbook-performance-arrow songbook-performance-reload"
+            aria-label="Lied neu laden"
+            title="Lied neu laden"
+            @click="showSong(index)"
           >
-            <label for="songbook-performance-position">Position wählen</label>
-            <select
-              id="songbook-performance-position"
-              aria-label="Position wählen"
-              :value="index"
-              @change="showSong(Number(($event.target as HTMLSelectElement).value))"
-            >
-              <option
-                v-for="(item, position) in setlist!.items"
-                :key="item.id"
-                :value="position"
-              >
-                {{ position + 1 }}. {{ item.song?.title || 'Lied nicht verfügbar' }}
-              </option>
-            </select>
-            <NcButton
-              :disabled="loading"
-              aria-label="Lied neu laden"
-              @click="showSong(index)"
-            >
-              Neu laden
-            </NcButton>
-          </div>
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            ><path d="M20 7v5h-5M19.5 12a7.5 7.5 0 1 0-1.6 5M20 12l-2.5-4" /></svg>
+          </NcButton>
         </footer>
       </div>
     </dialog>

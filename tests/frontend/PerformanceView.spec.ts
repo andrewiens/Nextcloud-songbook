@@ -17,6 +17,7 @@ const setlist: Setlist = { id: 1, libraryId: 2, name: 'Freitag', revision: 3, cr
 let wrapper: VueWrapper
 let fullElement: Element | null = null
 let fullscreenAvailable = true
+let compactLayout = false
 const overrides: Array<[object, string, PropertyDescriptor | undefined]> = []
 function override(target: object, key: string, descriptor: PropertyDescriptor): void {
   overrides.push([target, key, Object.getOwnPropertyDescriptor(target, key)])
@@ -30,6 +31,7 @@ override(HTMLElement.prototype, 'requestFullscreen', { value: requestFull })
 override(document, 'fullscreenEnabled', { get: () => fullscreenAvailable })
 override(document, 'fullscreenElement', { get: () => fullElement })
 override(document, 'exitFullscreen', { value: exitFull })
+override(window, 'matchMedia', { value: () => ({ matches: compactLayout, addEventListener: vi.fn(), removeEventListener: vi.fn() }) })
 afterAll(() => { for (const [object, key, descriptor] of overrides.reverse()) { if (descriptor) Object.defineProperty(object, key, descriptor); else Reflect.deleteProperty(object, key) } })
 async function click(label: string): Promise<void> {
   const element = [...document.querySelectorAll('button')].find(button => button.getAttribute('aria-label') === label || button.textContent?.trim() === label)!
@@ -39,10 +41,38 @@ async function open(startItemId?: number): Promise<void> {
   wrapper = mount(PerformanceView, { attachTo: document.body, props: { setlistId: 1, startItemId } })
   await flushPromises()
 }
-beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); fullElement = null; fullscreenAvailable = true; vi.mocked(openSetlist).mockResolvedValue(setlist); vi.mocked(openSong).mockResolvedValue(song) })
+beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); fullElement = null; fullscreenAvailable = true; compactLayout = false; vi.mocked(openSetlist).mockResolvedValue(setlist); vi.mocked(openSong).mockResolvedValue(song) })
 afterEach(() => { wrapper?.unmount(); vi.restoreAllMocks(); document.body.innerHTML = '' })
 
 describe('performance reading view', () => {
+  it('opens the left song list, distinguishes repeated positions and marks the current song', async () => {
+    await open()
+    expect(document.querySelector('nav')).toBeNull()
+    expect(document.querySelector('select')).toBeNull()
+    await click('Liedliste umschalten')
+    const nav = document.querySelector('nav')!
+    expect(nav.textContent).toContain('Intro'); expect(nav.textContent).toContain('Zugabe')
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Position 1: Abendklang')
+    await click('Position 2: Abendklang')
+    expect(document.querySelector('.songbook-performance-note')!.textContent).toBe('Zugabe')
+    expect(nav.querySelector('[aria-current="true"]')?.getAttribute('aria-label')).toBe('Position 2: Abendklang')
+    expect(document.querySelector('[aria-label="Nächstes Lied"]')?.hasAttribute('disabled')).toBe(true)
+    expect(document.querySelector('[aria-label="Vorheriges Lied"]')!.textContent?.trim()).toBe('')
+    await click('Liedliste schließen')
+    expect(document.querySelector('nav')).toBeNull()
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Liedliste umschalten')
+  })
+  it('closes the mobile drawer after selection and restores access to the song sheet', async () => {
+    compactLayout = true
+    await open(); await click('Liedliste umschalten')
+    expect(document.querySelector('main')!.hasAttribute('inert')).toBe(true)
+    expect(document.querySelector('.songbook-performance-menu-backdrop')).not.toBeNull()
+    await click('Position 2: Abendklang')
+    expect(document.querySelector('nav')).toBeNull()
+    expect(document.querySelector('main')!.hasAttribute('inert')).toBe(false)
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Liedliste umschalten')
+    expect(document.body.textContent).toContain('Position 2 / 2')
+  })
   it('uses the anonymous link grant for the setlist and each fresh song load', async () => {
     const token = 'a'.repeat(64)
     vi.mocked(openSharedSetlist).mockResolvedValue(setlist)
@@ -171,13 +201,17 @@ describe('performance reading view', () => {
     expect(document.body.textContent).toContain('Position 2 / 2')
     expect(requestFull).not.toHaveBeenCalled()
   })
-  it('uses arrow keys without overriding position selection and handles Escape', async () => {
+  it('keeps arrow shortcuts out of the song menu and uses Escape to close the menu before the reader', async () => {
     await open()
     const dialog = document.querySelector('dialog')!
     dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); await flushPromises()
     expect(document.body.textContent).toContain('Position 2 / 2')
-    document.querySelector('select')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); await flushPromises()
+    await click('Liedliste umschalten')
+    document.querySelector('nav button')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); await flushPromises()
     expect(document.body.textContent).toContain('Position 2 / 2')
+    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await flushPromises()
+    expect(document.querySelector('nav')).toBeNull()
+    expect(wrapper.emitted('close')).toBeUndefined()
     dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await flushPromises()
     expect(wrapper.emitted('close')).toHaveLength(1)
     dialog.dispatchEvent(new Event('cancel', { cancelable: true })); await flushPromises()

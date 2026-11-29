@@ -2,6 +2,8 @@
 
 Der vereinbarte Funktionsumfang ist am **28.11.2026** abgeschlossen. Die lokale Entwicklungsfassung `0.5.0-dev3` enthält alle Funktionen dieser Phase. Die getrennte Freigabe auf physischen Zielgeräten und die Veröffentlichung gehören zur anschließenden Test-/Releasephase.
 
+Die Erweiterung in **0.5.2-dev2** verlegt die Liedauswahl in eine aufklappbare Navigation links. Unten bleiben kompakte Pfeiltasten und die aktuelle Position. Diese Bedienung gilt auch für öffentliche Setlisten-Links.
+
 | Anforderung | Umsetzung |
 | --- | --- |
 | Responsives Layout | Desktop, Laptop, Tablet-Hoch-/Querformat und Smartphone; fester Kopf-/Fußbereich, scrollbares Liedblatt |
@@ -18,16 +20,16 @@ Der vereinbarte Funktionsumfang ist am **28.11.2026** abgeschlossen. Die lokale 
 2. Eine gespeicherte Setliste mit mindestens einem Lied öffnen. Falls nötig Änderungen speichern oder über „Aktuellen Stand laden“ verwerfen.
 3. Optional eine bestimmte Liedposition in der Vorschau auswählen.
 4. **Auftritt starten** öffnet diese Position in einer großen Leseansicht. Ohne Auswahl beginnt sie beim ersten Lied.
-5. **Zurück** und **Weiter** wechseln die Position; am Computer funktionieren auch die Pfeiltasten links/rechts. „Position wählen“ springt direkt zu einer beliebigen Position. Die Anzeige „Position 2 / 8“ zeigt den Fortschritt.
+5. Die kleinen **Pfeile links/rechts unten** wechseln die Position; am Computer funktionieren außerhalb der Liedliste auch die entsprechenden Tastaturpfeile. **Liedliste** oben links klappt die Navigation auf. Ein Klick auf einen Eintrag springt direkt zur gewählten Position. Das aktuelle Lied ist markiert; wiederholte Lieder behalten ihre eigene Nummer und Notiz. Auf schmalen Displays schließt die Liste nach der Auswahl automatisch. Die Anzeige „Position 2 / 8“ zeigt den Fortschritt.
 6. **A− / A+** ändern die Schriftgröße von 16 bis 40 Pixeln. Diese Einstellung bleibt in diesem Browser gespeichert. Text und Akkorde skalieren zusammen; ihre Zuordnung bleibt erhalten.
 7. **Vollbild** blendet zusätzlich die Browseroberfläche aus, sofern der Browser diese Funktion erlaubt. Andernfalls bleibt die große Leseansicht verfügbar.
-8. **Auftritt beenden** kehrt zur Setliste zurück. Escape verlässt je nach Browser zunächst dessen Vollbild und anschließend die Auftrittsansicht.
+8. **Auftritt beenden** kehrt zur Setliste zurück. Escape schließt zuerst eine aufgeklappte Liedliste und anschließend die Auftrittsansicht; Browser-Vollbild kann je nach Browser einen zusätzlichen Escape-Schritt benötigen.
 
 Die Ansicht enthält keine Bearbeitungsfelder; die dahinterliegenden Editoren sind währenddessen nicht bedienbar. Auch Mitglieder mit reinen Leserechten können sie verwenden. Notizen gehören zur jeweiligen Position, sodass dasselbe Lied beispielsweise am Anfang und als Zugabe unterschiedliche Hinweise anzeigen kann.
 
 ## Datenstand und Verbindung
 
-Die Reihenfolge und Notizen werden beim Start erneut geladen und bleiben während des Auftritts stabil. Änderungen anderer Mitglieder an der Setliste erscheinen beim nächsten Start. Jeder Liedwechsel und **Neu laden** holt dagegen die aktuelle Originaldatei. Der Scrollbereich beginnt danach wieder oben. Es gibt keine automatische Aktualisierung mitten im angezeigten Lied.
+Die Reihenfolge und Notizen werden beim Start erneut geladen und bleiben während des Auftritts stabil. Änderungen anderer Mitglieder an der Setliste erscheinen beim nächsten Start. Jeder Liedwechsel und die **Aktualisieren-Schaltfläche unten rechts** holen dagegen die aktuelle Originaldatei. Der Scrollbereich beginnt danach wieder oben. Es gibt keine automatische Aktualisierung mitten im angezeigten Lied.
 
 Die App benötigt eine Verbindung zur Nextcloud. Bei Ladefehlern oder fehlenden Rechten wird kein vorheriges Lied als Ersatz angezeigt. Du kannst erneut laden oder zur nächsten Position wechseln. Bereits angezeigte Inhalte werden bei einem späteren Rechteentzug nicht aus der Ferne aus dem Browser entfernt; die nächste Serveranfrage prüft die Rechte erneut.
 

@@ -1,6 +1,6 @@
 {
   "name": "songbook",
-  "version": "0.5.1-dev2",
+  "version": "0.5.2-dev2",
   "private": true,
   "description": "Native Nextcloud songbook for a band's shared ChordPro library",
   "license": "AGPL-3.0-or-later",
