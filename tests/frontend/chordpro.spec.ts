@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { parseChordPro } from '../../src/chordpro/parse'
 import { editorText, sourceText } from '../../src/chordpro/source'
 import SongSheet from '../../src/components/SongSheet.vue'
+vi.mock('@nextcloud/vue/components/NcButton', () => ({ default: { template: '<button><slot /></button>' } }))
 
 describe('ChordPro display and lossless source', () => {
   it('anchors chords to precise lyric offsets, including inside Unicode words', () => {

@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import SongSheet from './SongSheet.vue'
+import type { Transposition } from '../chordpro/transpose'
 import SetlistSongPicker from './SetlistSongPicker.vue'
 import PerformanceView from './PerformanceView.vue'
 import SetlistShareDialog from './SetlistShareDialog.vue'
@@ -32,6 +33,7 @@ const picker = ref<InstanceType<typeof SetlistSongPicker>>()
 const pickerPanel = ref<HTMLElement>()
 const activeKey = ref<number>()
 const preview = ref<SongContent>()
+const transpositions = ref<Record<number, Transposition>>({})
 const previewPanel = ref<HTMLElement>()
 const previewLoading = ref(false)
 const previewError = ref('')
@@ -538,8 +540,11 @@ onBeforeUnmount(() => { request?.abort(); previewRequest?.abort(); unsavedChange
         </p>
         <SongSheet
           v-else-if="preview"
+          :song-id="preview.id"
+          :transposition="transpositions[activeItem.clientKey]"
           :content="preview.content"
           :filename="preview.filename"
+          @update:transposition="transpositions[activeItem.clientKey] = $event"
         />
       </section>
       <NcDialog

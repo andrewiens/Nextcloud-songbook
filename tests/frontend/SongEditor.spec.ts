@@ -16,6 +16,17 @@ beforeEach(() => { vi.clearAllMocks(); resolveLeave(false) })
 afterEach(() => { wrapper?.unmount(); vi.restoreAllMocks() })
 
 describe('editor', () => {
+  it('transposes the display without dirtying or rewriting the source', async () => {
+    wrapper = mount(SongEditor, { props: { song, libraryId: 2 } })
+    await click('Transponieren')
+    await wrapper.get('[aria-label="Einen Halbton höher"]').trigger('click')
+    expect(wrapper.findAll('.songbook-sheet-chord').map(part => part.text()).filter(Boolean)).toEqual(['G#'])
+    expect(unsavedChanges.value).toBe(false)
+    expect(saveSong).not.toHaveBeenCalled()
+    vi.mocked(exportSong).mockResolvedValue(song)
+    await click('Original exportieren')
+    expect(downloadSource).toHaveBeenCalledWith(song.filename, song.content)
+  })
   it('previews edits live and saves exact source with its loaded revision', async () => {
     vi.mocked(saveSong).mockResolvedValue({ ...song, content: song.content.replace('Text', 'Neu'), revision: 'b'.repeat(64) })
     wrapper = mount(SongEditor, { props: { song, libraryId: 2 } })

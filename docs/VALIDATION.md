@@ -1,54 +1,48 @@
-# Prüfbericht – Setlistenbearbeitung im Auftritt
+# Prüfbericht – Transposition
 
-Stand: **29.11.2026**, Songbook **0.5.3-dev3**. **+ Lieder hinzufügen** öffnet die Bibliotheksauswahl in der Setlistenansicht und unten in der Auftrittsnavigation. Dort stehen zusätzlich **Reihenfolge ändern** und **Setliste aktualisieren** bereit. Auch bestehende öffentliche Bearbeitungslinks können jetzt Lieder derselben Bibliothek ergänzen. Bedienung: [PHASE5.md](PHASE5.md), Rechte: [SHARING.md](SHARING.md).
+Stand: **30.11.2026**, Songbook **0.5.4-dev**. Der Button **Transponieren** bietet Zieltonarten, Halbton-Schritte, Vorzeichenwahl und deutsche/internationale Notation in allen Liedblättern. Bedienung und Grenzen: [TRANSPOSITION.md](TRANSPOSITION.md).
 
 ## Lokale automatisierte Prüfungen
 
-Nextcloud **35.0.2**, PHP **8.5.12**, SQLite und Node **24** in Docker. Upgrade auf 0.5.3-dev3 erfolgreich; keine neuen Paketabhängigkeiten oder Datenbankmigrationen.
+Nextcloud **35.0.2**, PHP **8.5.12**, SQLite und Node **24** in Docker. Upgrade auf 0.5.4-dev erfolgreich. Keine neuen Paketabhängigkeiten, API-Endpunkte oder Datenbankmigrationen.
 
 | Prüfung | Ergebnis |
 | --- | --- |
-| Frontend/Vitest | **99 Tests bestanden**, 13 Dateien; davon 22 für den Auftrittsmodus |
-| PHP/PHPUnit | **84 Tests bestanden**, 393 Assertions |
-| HTTP: Anmeldung, Assets, CSRF | **6 Tests bestanden** |
-| Bibliothek und Liededitor | **18 Tests bestanden** |
-| Authentifizierte Setlisten | **8 Tests bestanden** |
-| Anonyme Freigaben | **10 Tests bestanden** |
-| ESLint, TypeScript, Produktionsbuild, PHP-Syntax | Erfolgreich |
+| Frontend/Vitest | **126 Tests bestanden**, 15 Dateien; davon 22 Transpositionsfälle, 3 Liedblattfälle und 23 Auftrittstests |
+| ESLint, TypeScript, Produktionsbuild | Erfolgreich |
 | `git diff --check` | Erfolgreich |
+| Originaldateien nach Browserprüfung | Beide SHA-256-Prüfsummen unverändert |
 
-Insgesamt **225 unterschiedliche Tests**. Die [GitHub-Pipeline](https://github.com/andrewiens/Nextcloud-songbook/actions/workflows/ci.yml) prüft denselben Testbestand bei jedem Push zusätzlich mit PHP 8.3/8.4/8.5 und einer frischen Nextcloud-Installation. Zwei lokale Freigabeläufe wurden durch die zwischenzeitliche App-Versionsaktivierung unterbrochen; nach abgeschlossenem Upgrade lief die gesamte Freigabesuite erfolgreich. Die dabei verbliebenen temporären Konten wurden gezielt bereinigt.
+Die [GitHub-Pipeline](https://github.com/andrewiens/Nextcloud-songbook/actions/workflows/ci.yml) führt bei jedem Push zusätzlich 84 PHP-Tests auf PHP 8.3/8.4/8.5 sowie 6 HTTP-, 18 Bibliotheks-, 8 Setlisten- und 10 Freigabetests in einer frischen Nextcloud-Installation aus. Der gesamte Testbestand umfasst damit **252 unterschiedliche Tests**. PHP-/Servercode blieb bei dieser Erweiterung unverändert; die bisherigen lokalen Backend-Ergebnisse stehen im [vorherigen Prüfbericht](VALIDATION_SETLIST_EDIT.md).
 
-Geprüfte Änderungen:
+Geprüfte Eigenschaften:
 
-- Ergänzen und Umordnen im Auftritt speichern mit der aktuellen Setlistenrevision. Die aktive Eintrags-ID und ihre Notiz bleiben erhalten; eine erfolgreiche Verschiebung lädt das unveränderte Lied nicht erneut.
-- Während einer Schreibanfrage sind weitere Schreibzugriffe, Aktualisieren und Schließen gesperrt. Ein Konflikt übernimmt keine optimistische Änderung und verlangt Neuladen. Die zurückgegebene Liste synchronisiert den übergeordneten Setlisteneditor.
-- Manuelles Aktualisieren erhält die aktive Position auch nach einer Umordnung. Nach deren Entfernen wird eine verbleibende Position geöffnet. Abbruchsignale schützen weiter vor verspäteten Liedantworten.
-- Bearbeitungslinks laden die Liedauswahl über den neuen, tokengebundenen `choices`-Endpunkt. Eine nachträglich angelegte, noch nicht indizierte Datei lässt sich auch zu einer leeren Setliste hinzufügen. Die Originaldatei bleibt unverändert.
-- Ansichtslinks erhalten HTTP 403 für die Auswahl. Dateien einer anderen Bibliothek werden weder aufgelistet noch als neue Position akzeptiert, auch nicht über manipulierte Bibliotheksparameter. Nicht lesbare, nicht teilbare und verschachtelte Dateien sind ausgeschlossen.
-- Liedquelltext ist über den Link erst nach Aufnahme in die gespeicherte Setliste verfügbar. CSRF-Schutz, Widerruf, aktuelle Rechte, atomare Validierung und konkurrierende Gaständerungen bleiben geprüft.
+- Alle zwölf Tonstufen, negative Halbtonschritte, Dur/Moll, automatische und erzwungene Vorzeichen sowie B/H-Unterscheidung.
+- Slash-Bass, Akkorderweiterungen, Unicode-Vorzeichen, deutsche Notennamen und benachbarte Akkorde/Taktzeichen. Unbekannte Symbole bleiben sichtbar.
+- Originalbaum, Liedtext, Akkordpositionen, Wortgruppen, Capo und übrige Metadaten bleiben erhalten. Jeder Wechsel beginnt erneut beim Original.
+- Die Zieltonart ändert weder den Editorentwurf noch dessen Änderungsstatus; „Original exportieren“ liefert weiterhin den Originalquelltext.
+- Der Auftritt merkt sich Einstellungen je Eintrags-ID beim Vor-/Zurückwechseln und Neuladen. Es entstehen keine API-Schreibaufrufe.
 
 ## Browserprüfung
 
-Eigene Testbibliothek „Livebearbeitungs-Prüfung“ mit drei selbst verfassten Liedern und „Freitagsprobe“. Keine vorhandenen Bandlieder oder Setlisten wurden verändert.
+Eigene Testbibliothek „Transponier-Prüfung“ mit zwei selbst verfassten Liedern, drei Setlistenpositionen und einem öffentlichen Ansichtslink. Keine vorhandenen Bandlieder oder Setlisten wurden verändert.
 
-| Ansicht | Beobachtung |
+| Ansicht / Aktion | Beobachtung |
 | --- | --- |
-| Öffentliche Bearbeitung, 1280 × 720 | **+ Lieder hinzufügen** fokussiert die Suche; Ergänzen und anschließendes Speichern erfolgreich |
-| Öffentlicher Auftritt, 1280 × 720 | Bislang nicht enthaltenes Bibliothekslied hinzugefügt; Reihenfolge mit Auf-/Ab-Pfeilen gespeichert; aktuelles Lied und Notiz erhalten |
-| Zweite geöffnete Leseansicht | **Setliste aktualisieren** übernimmt die geänderte Folge und zusätzliche Position; dasselbe Lied bleibt an seiner neuen Position geöffnet; keine Bearbeitungsaktionen sichtbar |
-| Tablet-Viewport, 768 × 1024 | Liedsuche und feste Aktionen unten vollständig sichtbar; Liedauswahl klappt das überlagernde Menü zu und gibt das Liedblatt wieder frei |
-| Schmales Display, 360 × 800 | Kein horizontaler Überlauf; Menüaktionen enden oberhalb der Fußzeile; Liedliste separat scrollbar |
-| Akkordausrichtung, 360 × 800 | **52 Akkordanker, 0 px horizontale Abweichung** zur jeweiligen Textstelle |
+| Öffentlicher Auftritt, 1280 × 720 | G → A: A, E, F#m7, Dmaj7 und E/G# korrekt angezeigt; Bedienelemente einklappbar |
+| Weitere Tonarten und Notation | G → Bb mit Gm7, Ebmaj7 und F/A; deutsche Notation zeigt bei G → H unter anderem H und F#/A# |
+| Originaltonart | G, D, Em7, Cmaj7 und D/F# exakt wiederhergestellt |
+| Navigation und erneuter Liedabruf | Erste Position behält A; zweites Lied bleibt D; wiederholtes erstes Lied an Position 3 bleibt unabhängig in G |
+| Tablet-Viewport, 768 × 1024 | Alle Auswahlfelder 48 px hoch; kein horizontaler Überlauf; **52 Akkordanker, 0 px seitliche Abweichung** zur jeweiligen Textstelle |
+| Schmales Display, 360 × 800 | Steuerung bricht in Zeilen um und bleibt einklappbar; kein horizontaler Überlauf; ebenfalls **52 Akkordanker, 0 px Abweichung** |
+| Browserkonsole | Keine Fehler während dieser Prüfung |
 
-Nachweise: [Umordnen im Auftritt](screenshots/performance-edit-desktop.jpg), [Liedauswahl auf Tablet-Größe](screenshots/performance-add-tablet.jpg).
+Nachweise: [Desktop](screenshots/transpose-desktop.jpg), [Tablet-Größe](screenshots/transpose-tablet.jpg).
 
-Nextclouds öffentliche Seiten positionieren allgemeine `footer`-Elemente fest am Bildschirmrand. Die App überschreibt diese Regel innerhalb des Auftrittsmodus gezielt, damit die Fußnavigation im Layout bleibt und den Aktualisieren-Button nicht überdeckt. Die finale Browsermessung bestätigt eine angrenzende, nicht überlagernde Fußzeile.
-
-Die synthetische Testsetliste, beide Testlinks und ihre Dateien wurden nach der Prüfung entfernt. Temporäre Integrationstestkonten wurden bereinigt; unerreichbare Bibliotheksmetadaten können im Index verbleiben.
+Die synthetische Setliste, ihr Testlink und beide Dateien wurden nach erfolgreichem Prüfsummenvergleich entfernt. Unerreichbare Bibliotheksmetadaten können im Index verbleiben.
 
 ## Grenzen und vorherige Prüfstände
 
-Viewport-Tests ersetzen keine physischen iPad-/Android-Tests. Offline-Nutzung, Gerätefreigabe, Signierung und Store-Veröffentlichung bleiben außerhalb dieser Erweiterung. Bekannte moderate npm-Audit-Befunde und zwei fehlende Nextcloud-Core-Indizes sind im [Freigabebericht](VALIDATION_SHARING.md) dokumentiert. Separat vorbereitete lokale HTTPS-/Docker-Anpassungen sind nicht Bestandteil dieses Commits.
+Die Auswahl gilt nur für die aktuelle Ansicht beziehungsweise den geöffneten Auftritt. Sie wird nicht dauerhaft gespeichert oder an andere Personen übertragen. Tabulaturen, Kommentare und nicht erkannte Akkordnotation bleiben unverändert. Viewport-Prüfungen ersetzen keine physischen iPad-/Android-Tests. Bekannte moderate npm-Audit-Befunde und zwei fehlende Nextcloud-Core-Indizes sind im [Freigabebericht](VALIDATION_SHARING.md) dokumentiert. Separat vorbereitete HTTPS-/Docker-Anpassungen sind nicht Bestandteil dieser Erweiterung.
 
-Vorherige Prüfstände: [Aufklappbare Navigation](VALIDATION_NAVIGATION.md), [Öffentliche Links](VALIDATION_SHARING.md), [Phase 5](VALIDATION_PHASE5.md).
+Vorherige Prüfstände: [Setlistenbearbeitung im Auftritt](VALIDATION_SETLIST_EDIT.md), [Aufklappbare Navigation](VALIDATION_NAVIGATION.md), [Öffentliche Links](VALIDATION_SHARING.md), [Phase 5](VALIDATION_PHASE5.md).

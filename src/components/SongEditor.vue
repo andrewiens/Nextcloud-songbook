@@ -196,6 +196,7 @@ async function downloadOriginal(): Promise<void> {
         aria-label="Live-Vorschau"
       >
         <SongSheet
+          :song-id="saved?.id"
           :content="content"
           :filename="filename"
         />

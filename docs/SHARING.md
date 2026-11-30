@@ -24,7 +24,7 @@ Unter **Setliste teilen → Deine erstellten Links → Widerrufen** beendet der 
 
 ## Tablet-Zugriff
 
-Den kopierten Link auf dem Tablet im Browser öffnen und **Auftritt starten** wählen. Schriftgröße, Positionsauswahl und Vor-/Zurück funktionieren auch ohne Anmeldung. Die Akkorde verwenden dieselben Textanker wie die interne Liedblatt-Ansicht.
+Den kopierten Link auf dem Tablet im Browser öffnen und **Auftritt starten** wählen. Schriftgröße, Positionsauswahl und Vor-/Zurück funktionieren auch ohne Anmeldung. Die Akkorde verwenden dieselben Textanker wie die interne Liedblatt-Ansicht. **Transponieren** ist auch mit Ansichtslinks verfügbar und verändert nur die eigene Anzeige; siehe [TRANSPOSITION.md](TRANSPOSITION.md).
 
 Die Adresse muss vom Tablet erreichbar sein. `localhost`, `127.0.0.1` und `::1` verweisen immer auf das Gerät, auf dem der Browser läuft. Solche Links vom Mac funktionieren deshalb nicht auf einem Tablet. Songbook weist im Freigabedialog darauf hin. Für die Band die erreichbare, korrekt konfigurierte HTTPS-Adresse der Nextcloud verwenden und den Link dort erzeugen. Die App ändert weder Netzwerkfreigaben noch Nextclouds vertrauenswürdige Domains automatisch. Offline-Nutzung ist nicht enthalten.
 

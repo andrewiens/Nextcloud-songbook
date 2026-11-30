@@ -3,6 +3,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import SongSheet from './SongSheet.vue'
+import type { Transposition } from '../chordpro/transpose'
 import SetlistSongPicker from './SetlistSongPicker.vue'
 import { LibraryApiError, openSong, type Song, type SongContent } from '../services/libraryApi'
 import { openSetlist, saveSetlist, type ItemInput, type Setlist } from '../services/setlistApi'
@@ -30,6 +31,7 @@ let compactQuery: MediaQueryList | undefined
 const setlist = ref<Setlist>()
 const index = ref(0)
 const song = ref<SongContent>()
+const transpositions = ref<Record<number, Transposition>>({})
 const loading = ref(true)
 const listError = ref('')
 const songError = ref('')
@@ -482,8 +484,11 @@ onBeforeUnmount(() => {
               </div>
               <SongSheet
                 v-else-if="song"
+                :song-id="song.id"
+                :transposition="transpositions[current.id]"
                 :content="song.content"
                 :filename="song.filename"
+                @update:transposition="transpositions[current.id] = $event"
               />
             </template>
             <p

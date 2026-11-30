@@ -45,6 +45,15 @@ beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); fullElement = null;
 afterEach(() => { wrapper?.unmount(); vi.restoreAllMocks(); document.body.innerHTML = '' })
 
 describe('performance reading view', () => {
+  it('retains a separate display transposition per occurrence during the performance', async () => {
+    await open(); await click('Transponieren'); await click('Einen Halbton höher')
+    const chords = () => [...document.querySelectorAll('.songbook-performance-sheet .songbook-sheet-chord')].map(part => part.textContent?.trim()).filter(Boolean)
+    expect(chords()).toEqual(['G#'])
+    await click('Nächstes Lied'); expect(chords()).toEqual(['G'])
+    await click('Vorheriges Lied'); expect(chords()).toEqual(['G#'])
+    await click('Lied neu laden'); expect(chords()).toEqual(['G#'])
+    expect(saveSetlist).not.toHaveBeenCalled(); expect(saveSharedSetlist).not.toHaveBeenCalled()
+  })
   it('refreshes the setlist while retaining the active occurrence, and falls back when removed', async () => {
     await open(11); await click('Liedliste umschalten')
     vi.mocked(openSetlist).mockResolvedValue({ ...setlist, revision: 4, items: [setlist.items[1]!, setlist.items[0]!] })

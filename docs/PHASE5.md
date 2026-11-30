@@ -29,6 +29,10 @@ Ab **0.5.3-dev3** stehen bei Änderungsberechtigung unten in der aufgeklappten L
 
 Die dahinterliegenden Editoren sind während des Auftritts nicht bedienbar. Auch Mitglieder mit reinen Leserechten können sie verwenden. Notizen gehören zur jeweiligen Position, sodass dasselbe Lied beispielsweise am Anfang und als Zugabe unterschiedliche Hinweise anzeigen kann.
 
+## Transponieren
+
+Ab **0.5.4-dev** öffnet **Transponieren** im Liedblatt die Zieltonart-Auswahl sowie Halbton-Schritte. Die Wahl bleibt während des Auftritts je Position erhalten. **Originaltonart** setzt sie zurück. Die Datei bleibt unverändert; Einzelheiten zu B/H, Vorzeichen und unterstützten Akkorden: [TRANSPOSITION.md](TRANSPOSITION.md).
+
 ## Datenstand und Verbindung
 
 Die Reihenfolge und Notizen werden beim Start erneut geladen. **Liedliste → Setliste aktualisieren** lädt Änderungen anderer Mitglieder während des Auftritts nach und behält die aktuelle Eintrags-ID bei. Wurde diese entfernt, öffnet sich die nächstgelegene verbleibende Position. Der Button steht auch Lesern zur Verfügung. Ohne manuelle Aktualisierung bleibt der geladene Stand stabil. Jeder Liedwechsel und die **Aktualisieren-Schaltfläche unten rechts** holen dagegen die aktuelle Originaldatei. Der Scrollbereich beginnt danach wieder oben. Es gibt keine automatische Aktualisierung mitten im angezeigten Lied.
