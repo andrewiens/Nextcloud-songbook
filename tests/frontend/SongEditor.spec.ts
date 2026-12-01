@@ -71,7 +71,7 @@ describe('editor', () => {
     expect(downloadSource).toHaveBeenCalledWith('Test.cho', song.content)
   })
   it('retains source after lost access and hides editing for a reader', async () => {
-    wrapper = mount(SongEditor, { props: { song: { ...song, canEdit: false }, libraryId: 2 } })
+    wrapper = mount(SongEditor, { props: { song: { ...song, canEdit: false }, libraryId: 2, initialEditing: true } })
     expect(wrapper.text()).not.toContain('Quelltext bearbeiten'); expect(wrapper.find('textarea').exists()).toBe(false)
     wrapper.unmount()
     wrapper = mount(SongEditor, { props: { song, libraryId: 2 } })

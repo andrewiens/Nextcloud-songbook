@@ -35,6 +35,7 @@ Die Umgebung verwendet ein eigenes Compose-Projekt `songbook-dev`, ein eigenes D
 3. Nextcloud starten und Installation abwarten:
 
    ```sh
+   sh scripts/create-local-tls.sh
    docker compose up -d nextcloud
    docker compose logs -f nextcloud
    ```
@@ -54,7 +55,9 @@ Die Umgebung verwendet ein eigenes Compose-Projekt `songbook-dev`, ein eigenes D
 
    Der Neustart nach Installation/Aktivierung sorgt dafür, dass die Webprozesse den neuen App- und Routenstand laden. Die Tests beginnen erst nach dieser Initialisierung.
 
-5. [Lokale Nextcloud öffnen](http://127.0.0.1:8081), mit den lokalen Zugangsdaten anmelden und **Songbook** in der App-Navigation öffnen. Die direkte App-Adresse ist [Songbook](http://127.0.0.1:8081/index.php/apps/songbook/).
+5. [Lokale Nextcloud öffnen](https://localhost:8443), mit den lokalen Zugangsdaten anmelden und **Songbook** in der App-Navigation öffnen. Die direkte App-Adresse ist [Songbook](https://localhost:8443/index.php/apps/songbook/).
+
+HTTPS verwendet ein selbstsigniertes, ein Jahr gültiges Zertifikat für `localhost` und `127.0.0.1`. Das Zertifikat `.tls/localhost.crt` muss für einen Zugriff ohne Zertifikatswarnung lokal als vertrauenswürdig importiert werden. Der private Schlüssel bleibt in `.tls/localhost.key`; der gesamte Ordner ist von Git ausgeschlossen. Das Erzeugungsskript nur beim ersten Start ausführen. Zur Erneuerung beide Dateien aus `.tls` entfernen, das Skript erneut ausführen und `docker compose restart nextcloud` aufrufen; danach das neue Zertifikat erneut als vertrauenswürdig importieren. `SONGBOOK_HTTPS_PORT` in `.env` ändert den HTTPS-Port (Standard: 8443). HTTP auf Port 8081 bleibt für die lokalen Integrationstests verfügbar. Standardmäßig sind beide Ports nur auf diesem Rechner erreichbar.
 
 Die Compose-Datei bindet diesen Quellordner nach `/var/www/html/custom_apps/songbook` ein. Änderungen an PHP werden direkt verwendet; nach Frontend-Änderungen erneut `npm run build` ausführen. Für fortlaufendes Bauen kann der Build mit `npm run build -- --watch` laufen. Ein separater Frontend-Server ist nicht erforderlich. Debug bleibt deaktiviert, damit Nextcloud versionierte Asset-URLs ausliefert. Bei wiederholten Builds mit derselben App-Version den Browsercache beim Neuladen umgehen oder in den Browser-Entwicklerwerkzeugen deaktivieren.
 
@@ -152,3 +155,30 @@ Der App-Store-Zugriff bei Wolkensicher ist **keine** Zusage, dass dort dieses lo
 Der Funktionsumfang von **Phase 5 ist abgeschlossen** und lokal nutzbar. Phase 6 umfasst die Gerätefreigabe auf physischen iPads/Android-Tablets sowie weitere Integrations-, Sicherheits- und Release-Prüfungen. Architektur und Grenzen: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Die AGPL-Lizenz betrifft den App-Quellcode. Private Lieddateien, Setlisten und Nextcloud-Daten gehören nicht in dieses Repository.
+
+## HTTPS im lokalen Netzwerk
+
+In `.env` `SONGBOOK_HTTPS_BIND=0.0.0.0` und `SONGBOOK_TRUSTED_DOMAINS="localhost 127.0.0.1 <LAN-IP> <Mac-Name>.local"` setzen. Das TLS-Zertifikat muss dieselben Netzwerkadressen enthalten. Vorhandene Dateien in `.tls` vor einer Erneuerung sichern und anschließend aus dem Hauptverzeichnis `.tls` entfernen. Neues Zertifikat erzeugen:
+
+```sh
+sh scripts/create-local-tls.sh 'IP:<LAN-IP>,DNS:<Mac-Name>.local'
+docker compose up -d --wait nextcloud
+```
+
+Bei bestehenden Installationen die Netzwerkadressen zusätzlich mit `docker compose exec --user www-data nextcloud php occ config:system:set trusted_domains <freier-Index> --value=<Adresse>` eintragen. Vorher die belegten Einträge mit `occ config:system:get trusted_domains` prüfen.
+
+Auf anderen Geräten `https://<LAN-IP>:8443` oder `https://<Mac-Name>.local:8443` öffnen. Nur die öffentliche Datei `.tls/localhost.crt` an diese Geräte übertragen und dort als vertrauenswürdig importieren. Nach einer Erneuerung gilt das auch für den Mac. Der private Schlüssel darf nicht weitergegeben werden. Für stabile IP-Adressen eine DHCP-Reservierung im Router verwenden. Der Mac muss wach sein und Docker laufen; Gastnetz-Isolation kann den Zugriff verhindern. HTTP bleibt an die lokale Loopback-Adresse gebunden.
+
+Für den Betrieb im Heimnetz keine Router-Portweiterleitung für diesen Dienst einrichten. `0.0.0.0` bindet HTTPS an alle IPv4-Netzwerkschnittstellen des Macs, auch bei einem Wechsel in ein anderes Netzwerk. Bei Bedarf `SONGBOOK_HTTPS_BIND` auf die feste LAN-IP begrenzen. Let’s Encrypt wird für diesen lokalen Betrieb ohne eigene Domain nicht verwendet; das vorhandene selbstsignierte Zertifikat bleibt aktiv.
+
+Die Dienste `nextcloud` und `cron` starten mit `restart: unless-stopped` automatisch neu, sobald Docker läuft. `docker compose up -d --wait nextcloud cron` startet auch die Hintergrundjobs. Bei einer bestehenden Installation einmal `docker compose exec -u www-data nextcloud php occ background:cron` ausführen. Docker-Logs sind pro Dienst auf drei Dateien à 10 MB begrenzt; dies begrenzt nicht die separate Nextcloud-Protokolldatei im Datenvolume. `no-new-privileges` verhindert zusätzliche Privilegien durch ausführbare Programme im Container.
+
+Prüfstand 30.11.2026: HTTPS über die LAN-IP liefert HTTP 200, sensible Dateien unter dem App-Webpfad liefern HTTP 404. Die Nextcloud-Prüfung bestätigt deaktivierten Debug-Modus, geschütztes Datenverzeichnis und unveränderten Nextcloud-Code. Die CLI-Basisadresse wurde auf die HTTPS-Adresse des Macs gesetzt und Cron aktiviert. Offen bleiben unter anderem Protokollfehler durch nicht mehr vorhandene Testbenutzer, Mimetype-Migrationen, SQLite statt einer Datenbank für größere Installationen und fehlendes HSTS. HSTS wird mit dem selbstsignierten Zertifikat vorerst nicht aktiviert. Ein Zugriffstest von einem zweiten physischen Gerät und die Router-/Firewallprüfung stehen noch aus.
+
+### Nachprüfung der Fehlerprotokolle am 30.11.2026
+
+Die spätere Detailprüfung fand vor allem 5938 Fehler für gelöschte Integrationstest-Benutzer und 988 Schreibrechtefehler bei Update-Prüfungen. Die Metadaten-Jobs für gelöschte Benutzer waren durch Cron bereits abgearbeitet; auch verwaiste Verweise in `job_runs` waren nicht mehr vorhanden. Historische SQLite-Sperrfehler und Songbook-Datenbankfehler stammten aus früheren Testläufen. Die SQLite-Integritätsprüfung meldete `ok`; parallele authentifizierte Lesezugriffe auf Songbook und Nextcloud waren erfolgreich.
+
+Der konkrete Rechtefehler wurde am Elternverzeichnis `/var/www/html/custom_apps` korrigiert. Die Startkonfiguration stellt dessen Besitzer `www-data` jetzt vor jedem Nextcloud-Start sicher, ohne den schreibgeschützten Songbook-Mount rekursiv zu verändern. Zusätzlich ist die Nextcloud-Logrotation auf 10 MiB gesetzt; Warnungen und Fehler werden weiterhin protokolliert.
+
+Vor der Reparatur wurden Datenbank, Konfiguration und Protokoll unter `/var/www/html/data/maintenance-backups/20261130-171439/` im persistenten Docker-Volume gesichert. Diese Sicherung enthält vertrauliche Daten und darf nicht veröffentlicht werden. Die Testprogramme nur gegen eine entbehrliche Entwicklungsinstanz ausführen: Sie erzeugen und löschen Benutzer, deren ausstehende Metadaten-Jobs anschließend noch Protokollmeldungen erzeugen können.

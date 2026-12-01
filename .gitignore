@@ -12,6 +12,7 @@
 /THIRD_PARTY_LICENSES.txt
 __pycache__/
 /.env
+/.tls/
 /.env.*
 !/.env.example
 *.log

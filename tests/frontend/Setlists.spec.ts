@@ -6,6 +6,7 @@ import { createSetlist, deleteSetlist, listSetlists, openSetlist, saveSetlist, t
 import { LibraryApiError, listSongs, openSong } from '../../src/services/libraryApi'
 import { leaveRequested, resolveLeave, unsavedChanges } from '../../src/state/editor'
 import { listSharedSongs, openSharedSetlist, openSharedSong, saveSharedSetlist } from '../../src/services/shareApi'
+import { dragSetlist } from './dragSetlist'
 
 vi.mock('../../src/services/setlistApi', () => ({ createSetlist: vi.fn(), deleteSetlist: vi.fn(), listSetlists: vi.fn(), openSetlist: vi.fn(), saveSetlist: vi.fn() }))
 vi.mock('../../src/services/libraryApi', async original => ({ ...await original<object>(), listSongs: vi.fn(), openSong: vi.fn() }))
@@ -39,7 +40,7 @@ describe('shared setlists', () => {
     vi.mocked(openSharedSong).mockResolvedValue({ ...song, content: '[G]Gast', revision: 'a'.repeat(64), canEdit: false })
     wrapper = mount(Setlists, { props: { publicToken: 'a'.repeat(64) } }); await flushPromises()
     expect(listSetlists).not.toHaveBeenCalled(); expect(listSongs).not.toHaveBeenCalled(); expect(listSharedSongs).not.toHaveBeenCalled()
-    for (const label of ['Setliste teilen', 'Setliste löschen', 'Alle Setlisten', 'Setliste speichern']) expect(wrapper.text()).not.toContain(label)
+    for (const label of ['Setliste teilen', 'Setliste löschen', 'Alle Setlisten', 'Setliste speichern', 'Reihenfolge bearbeiten']) expect(wrapper.text()).not.toContain(label)
     await wrapper.get('.songbook-setlist-title').trigger('click'); await flushPromises()
     expect(openSharedSong).toHaveBeenCalledWith('a'.repeat(64), 7, expect.any(AbortSignal))
     expect(openSong).not.toHaveBeenCalled()
@@ -70,9 +71,20 @@ describe('shared setlists', () => {
 
   it('adds duplicate songs, reorders stable occurrences, removes and saves all changes together', async () => {
     await open()
+    expect(wrapper.find('.songbook-drag').exists()).toBe(false)
+    expect(wrapper.find('textarea').exists()).toBe(false)
     await wrapper.get('[aria-label="Abendklang hinzufügen"]').trigger('click')
-    await wrapper.get('[aria-label="Position 3 nach oben"]').trigger('click')
-    await wrapper.findAll('textarea')[1]!.setValue('Capo 2')
+    await click('Reihenfolge bearbeiten')
+    expect(wrapper.get('[aria-controls="setlist-items"]').attributes('aria-pressed')).toBe('true')
+    await dragSetlist(wrapper.element, 3, 2)
+    await click('Reihenfolge fertig')
+    expect(wrapper.find('.songbook-drag').exists()).toBe(false)
+    expect(wrapper.find('.songbook-setlist-actions').exists()).toBe(false)
+    expect(unsavedChanges.value).toBe(true)
+    expect(saveSetlist).not.toHaveBeenCalled()
+    await wrapper.get('[aria-label="Position 2 bearbeiten"]').trigger('click')
+    await wrapper.get('textarea').setValue('Capo 2')
+    await wrapper.get('[aria-label="Position 1 bearbeiten"]').trigger('click')
     await wrapper.get('[aria-label="Position 1 entfernen"]').trigger('click')
     await wrapper.get('#setlist-name').setValue('Auftritt')
     vi.mocked(saveSetlist).mockResolvedValue({ ...setlist, revision: 4 })
@@ -81,7 +93,7 @@ describe('shared setlists', () => {
     expect(unsavedChanges.value).toBe(false)
   })
   it('sorts with captured pointer movement and cancels outside drops', async () => {
-    await open()
+    await open(); await click('Reihenfolge bearbeiten')
     const handle = wrapper.get('[aria-label="Position 1 ziehen"]')
     Object.assign(handle.element, { setPointerCapture: vi.fn(), hasPointerCapture: () => true, releasePointerCapture: vi.fn() })
     const pointer = async (type: string, init: PointerEventInit) => { handle.element.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, ...init })); await flushPromises() }
@@ -91,12 +103,12 @@ describe('shared setlists', () => {
       await pointer('pointerdown', { button: 0, pointerId: 1, clientX: 10, clientY: 10 })
       await pointer('pointermove', { pointerId: 1, clientX: 10, clientY: 90 })
       await pointer('pointerup', { pointerId: 1, clientX: 10, clientY: 90 })
-      expect((wrapper.findAll('textarea')[0]!.element as HTMLTextAreaElement).value).toBe('Zugabe')
+      expect(wrapper.findAll('.songbook-setlist-item')[0]!.get('.songbook-setlist-note-preview').text()).toBe('Zugabe')
       expect(unsavedChanges.value).toBe(true)
       hit.mockReturnValue(null)
       await pointer('pointerdown', { button: 0, pointerId: 2, clientX: 10, clientY: 10 })
       await pointer('pointerup', { pointerId: 2, clientX: 10, clientY: 90 })
-      expect((wrapper.findAll('textarea')[0]!.element as HTMLTextAreaElement).value).toBe('Zugabe')
+      expect(wrapper.findAll('.songbook-setlist-item')[0]!.get('.songbook-setlist-note-preview').text()).toBe('Zugabe')
     } finally { Reflect.deleteProperty(document, 'elementFromPoint') }
   })
   it('keeps the draft on conflict and guards list navigation', async () => {
@@ -116,6 +128,7 @@ describe('shared setlists', () => {
     await open()
     expect(wrapper.find('textarea').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('Setliste speichern')
+    expect(wrapper.text()).not.toContain('Reihenfolge bearbeiten')
     expect(listSongs).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('Intro')
     await wrapper.get('.songbook-setlist-title').trigger('click'); await flushPromises()
@@ -131,7 +144,8 @@ describe('shared setlists', () => {
     expect(wrapper.get('.songbook-preview').text()).toContain('Position 2 / 2')
     expect(wrapper.get('.songbook-preview').text()).toContain('Zugabe')
     expect(wrapper.findAll('.songbook-sheet-lyric').map(part => part.element.textContent).join('')).toBe('Aktuelle Version')
-    await wrapper.get('[aria-label="Position 2 nach oben"]').trigger('click')
+    await click('Reihenfolge bearbeiten')
+    await dragSetlist(wrapper.element, 2, 1)
     expect(wrapper.get('.songbook-preview').text()).toContain('Position 1 / 2')
   })
   it('ignores a late preview response after another song was selected', async () => {

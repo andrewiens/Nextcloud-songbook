@@ -1,8 +1,8 @@
 # Lieder transponieren
 
-Ab **0.5.4-dev** besitzt jedes Liedblatt den Button **Transponieren**: in der Bibliothek, der Editorvorschau, in Setlisten und im Auftrittsmodus. Auch Empfänger eines öffentlichen Ansichtslinks können die Anzeige transponieren.
+Ab **0.5.4-dev** besitzt jedes Liedblatt den Button **Transponieren**: in der Bibliothek, der Editorvorschau und in Setlisten. Im Auftrittsmodus befinden sich die Transponierung und die Schriftgröße gemeinsam im aufklappbaren Menü **Anzeige** im Header. Auch Empfänger eines öffentlichen Ansichtslinks können die Anzeige transponieren.
 
-1. Das Liedblatt öffnen und **Transponieren** aufklappen.
+1. Das Liedblatt öffnen und **Transponieren** aufklappen; im Auftrittsmodus stattdessen **Anzeige** im Header wählen.
 2. Wenn das Lied eine erkennbare `{key: …}`-Angabe enthält, unter **Zieltonart** eine der zwölf Tonstufen wählen. Dur oder Moll bleibt erhalten.
 3. Alternativ mit **− / +** jeweils einen Halbton tiefer oder höher transponieren. Das funktioniert auch ohne Tonartangabe. „HT“ steht für Halbtonschritte; möglich sind −11 bis +11.
 4. **Vorzeichen** wählt automatisch passende Kreuze/Bs oder erzwingt eine Schreibweise.

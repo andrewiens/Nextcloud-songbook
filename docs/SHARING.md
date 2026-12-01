@@ -18,7 +18,7 @@ Jeder mit einem Bearbeitungslink kann die freigegebene Setliste ändern. Über *
 
 ## Änderungen und Widerruf
 
-Links zeigen denselben gespeicherten Stand, keine Kopie. Bereits geöffnete Ansichten übernehmen Änderungen mit **Aktuellen Stand laden**. Im Auftrittsmodus übernimmt **Liedliste → Setliste aktualisieren** die aktuelle Reihenfolge und Notizen. Die gerade angezeigte Position bleibt anhand ihrer Eintrags-ID erhalten; wurde sie entfernt, wird die nächstgelegene verbleibende Position angezeigt. Ohne manuelle Aktualisierung bleibt der geladene Stand stabil. Beim Liedwechsel wird die aktuelle Datei erneut angefragt.
+Links zeigen denselben gespeicherten Stand, keine Kopie. Bereits geöffnete Setlistenansichten übernehmen Änderungen mit **Aktuellen Stand laden**. Im Auftrittsmodus werden Reihenfolge und Notizen beim erneuten Start geladen. Bei einem Speicherfehler erscheint außerdem **Aktuellen Stand laden** direkt im Fehlerhinweis der Liedliste. Dabei bleibt die gerade angezeigte Position anhand ihrer Eintrags-ID erhalten; wurde sie entfernt, wird die nächstgelegene verbleibende Position angezeigt. Beim Liedwechsel wird die aktuelle Datei erneut angefragt.
 
 Unter **Setliste teilen → Deine erstellten Links → Widerrufen** beendet der Ersteller den weiteren Zugriff über den jeweiligen Link. Jeder verwaltet seine eigenen Links. Bereits angezeigte oder vom Empfänger kopierte Inhalte lassen sich dadurch nicht zurückholen; es gibt kein Hintergrund-Polling. Beim nächsten Abruf greifen Widerruf, Ablauf und aktuelle Rechte. Löschen der Setliste entfernt auch ihre Freigaben.
 

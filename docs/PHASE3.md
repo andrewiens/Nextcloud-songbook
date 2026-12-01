@@ -1,10 +1,10 @@
 # Phase 3: ChordPro-Editor und Liedblatt
 
-Songbook öffnet vorhandene Dateien als Liedblatt. **Quelltext bearbeiten** schaltet den Editor hinzu: am Desktop links der Quelltext, rechts die Live-Vorschau; bei schmaleren Ansichten untereinander. Die bestehende Ordnerstruktur bleibt erhalten. Die App verarbeitet weiterhin die direkt im ausgewählten Bibliotheksordner liegenden Dateien.
+Die Lieder-Seite zeigt eine kompakte, nummerierte Liste. Ein einfacher Klick zeigt das Liedblatt rechts neben der Liste; bei schmalen Ansichten steht die Vorschau darunter. Ein Doppelklick öffnet bei Änderungsrecht direkt den Editor: am Desktop links der Quelltext, rechts die Live-Vorschau; bei schmaleren Ansichten untereinander. **Quelltext bearbeiten** in der Vorschau bietet denselben Einstieg für Touch- und Tastaturbedienung. Die bestehende Ordnerstruktur bleibt erhalten. Die App verarbeitet weiterhin die direkt im ausgewählten Bibliotheksordner liegenden Dateien.
 
 ## Benutzung
 
-1. Ein Lied öffnen und **Quelltext bearbeiten** wählen. Zum Anlegen **Neues Lied** verwenden und einen Dateinamen mit `.cho`, `.pro` oder `.chordpro` eingeben.
+1. Ein Lied doppelt anklicken oder in der Vorschau **Quelltext bearbeiten** wählen. Zum Anlegen **Neues Lied** verwenden und einen Dateinamen mit `.cho`, `.pro` oder `.chordpro` eingeben. **Zur Bibliothek** führt vom Editor zurück zur Liste und Vorschau.
 2. Akkorde direkt vor die zugehörige Textstelle setzen: `Mu[C]sik` zeigt C über „sik“. `[G]Text` zeigt G über dem ersten Buchstaben. Ein Leerzeichen nach dem Akkord gehört zum Text und bleibt als Ankerposition erhalten.
 3. Die Vorschau aktualisiert sich beim Schreiben. Hinweise nennen die Zeile mit einer unvollständigen Klammer, einer unbekannten Direktive oder einem unpassenden Abschnittsende. Hinweise blockieren das Speichern nicht; der Quelltext bleibt erhalten.
 4. **Speichern** schreibt die ChordPro-Datei in Nextcloud. Lesefreigaben können Lieder ansehen und exportieren, aber nicht bearbeiten. Das Anlegen neuer Dateien benötigt zusätzlich Anlegerechte im Ordner.

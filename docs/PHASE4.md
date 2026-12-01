@@ -7,8 +7,8 @@ Songbook 0.4.0-dev4 ergänzt die gemeinsame Setlistenverwaltung. Die vorhandenen
 1. **Setlisten** öffnen und die gewünschte Bibliothek auswählen.
 2. Einen Namen eingeben und **Setliste anlegen** wählen.
 3. Rechts nach Liedern suchen und sie durch Anklicken hinzufügen. Dasselbe Lied darf mehrfach vorkommen.
-4. Einträge am Griff ziehen oder mit den beschrifteten Pfeil-Schaltflächen verschieben. Die Pfeile funktionieren auch per Tastatur und Touch.
-5. Bei Bedarf pro Position eine Notiz eingeben, etwa „Capo 2“ oder „direkter Übergang“.
+4. Die Liedfolge erscheint als kompakte, nummerierte Liste. **Reihenfolge bearbeiten** blendet schmale Ziehgriffe ein. Einträge mit Maus oder Touch am Griff an die gewünschte Position ziehen und loslassen. Am oberen oder unteren Rand scrollt die Liste beim Ziehen weiter. **Reihenfolge fertig** blendet die Griffe wieder aus und behält die Änderungen im Entwurf.
+5. Über **⋯** neben einem Lied bei Bedarf die Notiz bearbeiten, etwa „Capo 2“ oder „direkter Übergang“, oder den Eintrag entfernen. Vorhandene Notizen stehen als Vorschau in der Liste; im geöffneten Liedblatt sind sie vollständig lesbar.
 6. **Setliste speichern** übernimmt Name, Reihenfolge und Notizen zusammen.
 7. Einen Titel in der Liedfolge anklicken, um das Liedblatt zu öffnen. **Vorheriges Lied** und **Nächstes Lied** wechseln zwischen Positionen; doppelte Lieder behalten ihre eigene Notiz.
 

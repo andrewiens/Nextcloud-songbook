@@ -4,7 +4,7 @@ import { computed, ref, useId, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import { parseChordPro } from '../chordpro/parse'
 import { keyName, originalTransposition, parseKey, shiftedKey, transposeSheet, type Transposition } from '../chordpro/transpose'
-const props = defineProps<{ content: string; filename?: string; songId?: number; transposition?: Transposition }>()
+const props = defineProps<{ content: string; filename?: string; songId?: number; transposition?: Transposition; controlsTarget?: HTMLElement }>()
 const emit = defineEmits<{ 'update:transposition': [value: Transposition] }>()
 const local = ref(originalTransposition())
 const settings = computed(() => props.transposition ?? local.value)
@@ -46,98 +46,105 @@ const details = computed(() => ['key', 'capo', 'time', 'tempo'].filter(key => sh
       <p v-if="sheet.metadata.artist">
         {{ sheet.metadata.artist.join(', ') }}
       </p>
-      <div
-        class="songbook-transpose"
-        role="group"
-        aria-label="Transponieren"
+      <Teleport
+        :to="controlsTarget ?? 'body'"
+        :disabled="!controlsTarget"
       >
-        <NcButton
-          :aria-expanded="transposeOpen"
-          :aria-controls="`${controlId}-controls`"
-          @click="transposeOpen = !transposeOpen"
-        >
-          Transponieren
-        </NcButton>
-        <output
-          v-if="settings.semitones"
-          aria-label="Aktive Transposition"
-        >{{ settings.semitones > 0 ? '+' : '' }}{{ settings.semitones }} HT</output>
-        <NcButton
-          :disabled="settings.semitones === 0"
-          @click="update({ semitones: 0 })"
-        >
-          Originaltonart
-        </NcButton>
         <div
-          v-if="transposeOpen"
-          :id="`${controlId}-controls`"
-          class="songbook-transpose-controls"
+          class="songbook-transpose"
+          role="group"
+          aria-label="Transponieren"
         >
-          <label
-            v-if="sourceKey"
-            :for="`${controlId}-key`"
-          >Zieltonart
-            <select
-              :id="`${controlId}-key`"
-              :value="targetKey?.pitch"
-              @change="chooseKey"
-            >
-              <option
-                v-for="key in keys"
-                :key="key.pitch"
-                :value="key.pitch"
-              >{{ key.name }}</option>
-            </select>
-          </label>
-          <div class="songbook-transpose-steps">
-            <NcButton
-              :disabled="settings.semitones <= -11"
-              aria-label="Einen Halbton tiefer"
-              title="Einen Halbton tiefer"
-              @click="update({ semitones: settings.semitones - 1 })"
-            >
-              −
-            </NcButton>
-            <output aria-label="Transposition">{{ settings.semitones > 0 ? '+' : '' }}{{ settings.semitones }} HT</output>
-            <NcButton
-              :disabled="settings.semitones >= 11"
-              aria-label="Einen Halbton höher"
-              title="Einen Halbton höher"
-              @click="update({ semitones: settings.semitones + 1 })"
-            >
-              +
-            </NcButton>
+          <NcButton
+            v-if="!controlsTarget"
+            :aria-expanded="transposeOpen"
+            :aria-controls="`${controlId}-controls`"
+            @click="transposeOpen = !transposeOpen"
+          >
+            Transponieren
+          </NcButton>
+          <strong v-else>Transponieren</strong>
+          <output
+            v-if="settings.semitones"
+            aria-label="Aktive Transposition"
+          >{{ settings.semitones > 0 ? '+' : '' }}{{ settings.semitones }} HT</output>
+          <NcButton
+            :disabled="settings.semitones === 0"
+            @click="update({ semitones: 0 })"
+          >
+            Originaltonart
+          </NcButton>
+          <div
+            v-if="controlsTarget || transposeOpen"
+            :id="`${controlId}-controls`"
+            class="songbook-transpose-controls"
+          >
+            <label
+              v-if="sourceKey"
+              :for="`${controlId}-key`"
+            >Zieltonart
+              <select
+                :id="`${controlId}-key`"
+                :value="targetKey?.pitch"
+                @change="chooseKey"
+              >
+                <option
+                  v-for="key in keys"
+                  :key="key.pitch"
+                  :value="key.pitch"
+                >{{ key.name }}</option>
+              </select>
+            </label>
+            <div class="songbook-transpose-steps">
+              <NcButton
+                :disabled="settings.semitones <= -11"
+                aria-label="Einen Halbton tiefer"
+                title="Einen Halbton tiefer"
+                @click="update({ semitones: settings.semitones - 1 })"
+              >
+                −
+              </NcButton>
+              <output aria-label="Transposition">{{ settings.semitones > 0 ? '+' : '' }}{{ settings.semitones }} HT</output>
+              <NcButton
+                :disabled="settings.semitones >= 11"
+                aria-label="Einen Halbton höher"
+                title="Einen Halbton höher"
+                @click="update({ semitones: settings.semitones + 1 })"
+              >
+                +
+              </NcButton>
+            </div>
+            <label :for="`${controlId}-accidentals`">Vorzeichen
+              <select
+                :id="`${controlId}-accidentals`"
+                :value="settings.accidentals"
+                @change="update({ accidentals: ($event.target as HTMLSelectElement).value as Transposition['accidentals'] })"
+              >
+                <option value="auto">Automatisch</option><option value="sharp">Kreuze (#)</option><option value="flat">Bs (♭)</option>
+              </select>
+            </label>
+            <label :for="`${controlId}-notation`">Notation der Datei
+              <select
+                :id="`${controlId}-notation`"
+                :value="settings.notation"
+                @change="update({ notation: ($event.target as HTMLSelectElement).value as Transposition['notation'] })"
+              >
+                <option value="international">International (B / B♭)</option><option value="german">Deutsch (H / B)</option>
+              </select>
+            </label>
+            <p class="songbook-transpose-hint">
+              Nur Anzeige · Originaldatei bleibt erhalten.{{ sourceKey ? '' : ' Keine Tonart angegeben: nutze die Halbton-Schritte.' }}
+            </p>
           </div>
-          <label :for="`${controlId}-accidentals`">Vorzeichen
-            <select
-              :id="`${controlId}-accidentals`"
-              :value="settings.accidentals"
-              @change="update({ accidentals: ($event.target as HTMLSelectElement).value as Transposition['accidentals'] })"
-            >
-              <option value="auto">Automatisch</option><option value="sharp">Kreuze (#)</option><option value="flat">Bs (♭)</option>
-            </select>
-          </label>
-          <label :for="`${controlId}-notation`">Notation der Datei
-            <select
-              :id="`${controlId}-notation`"
-              :value="settings.notation"
-              @change="update({ notation: ($event.target as HTMLSelectElement).value as Transposition['notation'] })"
-            >
-              <option value="international">International (B / B♭)</option><option value="german">Deutsch (H / B)</option>
-            </select>
-          </label>
-          <p class="songbook-transpose-hint">
-            Nur Anzeige · Originaldatei bleibt erhalten.{{ sourceKey ? '' : ' Keine Tonart angegeben: nutze die Halbton-Schritte.' }}
+          <p
+            v-if="result.unknown.length || result.hasLiteral"
+            class="songbook-transpose-hint"
+            role="status"
+          >
+            {{ result.unknown.length ? `Unverändert: ${result.unknown.slice(0, 5).join(', ')}${result.unknown.length > 5 ? ' …' : ''}.` : '' }} {{ result.hasLiteral ? 'Tabulaturen und unformatierte Angaben werden nicht transponiert.' : '' }}
           </p>
         </div>
-        <p
-          v-if="result.unknown.length || result.hasLiteral"
-          class="songbook-transpose-hint"
-          role="status"
-        >
-          {{ result.unknown.length ? `Unverändert: ${result.unknown.slice(0, 5).join(', ')}${result.unknown.length > 5 ? ' …' : ''}.` : '' }} {{ result.hasLiteral ? 'Tabulaturen und unformatierte Angaben werden nicht transponiert.' : '' }}
-        </p>
-      </div>
+      </Teleport>
       <p class="songbook-sheet-details">
         {{ details }}
       </p>

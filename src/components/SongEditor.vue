@@ -9,13 +9,13 @@ import { createSong, exportSong, openSong, saveSong, LibraryApiError, type SongC
 import { MAX_SONG_BYTES } from '../services/chordProImport'
 import { mayLeaveEditor, savingSong, unsavedChanges } from '../state/editor'
 
-const props = defineProps<{ song?: SongContent; libraryId: number }>()
-const emit = defineEmits<{ close: []; saved: [song: SongContent] }>()
+const props = defineProps<{ song?: SongContent; libraryId: number; initialEditing?: boolean; previewOnly?: boolean }>()
+const emit = defineEmits<{ close: []; saved: [song: SongContent]; edit: [] }>()
 const saved = ref(props.song)
 const original = ref(props.song?.content ?? '{title: Neues Lied}\n{artist: }\n{key: }\n\n{comment: Strophe 1}\n')
 const draft = ref(editorText(original.value))
 const filename = ref(props.song?.filename ?? 'Neues Lied.cho')
-const editing = ref(!props.song)
+const editing = ref(!props.previewOnly && (!props.song || (props.initialEditing === true && props.song.canEdit)))
 const error = ref('')
 const notice = ref('')
 const conflict = ref(false)
@@ -25,6 +25,11 @@ const content = computed(() => sourceText(original.value, draft.value))
 const diagnostics = computed(() => parseChordPro(content.value).diagnostics)
 watch(dirty, value => { unsavedChanges.value = value }, { immediate: true })
 onBeforeUnmount(() => { unsavedChanges.value = false })
+function startEditing(): void {
+  if (!saved.value?.canEdit || pending.value) return
+  if (props.previewOnly) emit('edit')
+  else editing.value = true
+}
 function accept(song: SongContent): void {
   saved.value = song; original.value = song.content; draft.value = editorText(song.content); filename.value = song.filename
   conflict.value = false; emit('saved', song)
@@ -81,6 +86,7 @@ async function downloadOriginal(): Promise<void> {
   >
     <div class="songbook-toolbar">
       <NcButton
+        v-if="!previewOnly"
         :disabled="pending"
         @click="close"
       >
@@ -88,7 +94,8 @@ async function downloadOriginal(): Promise<void> {
       </NcButton>
       <NcButton
         v-if="!editing && saved?.canEdit"
-        @click="editing = true"
+        :disabled="pending"
+        @click="startEditing"
       >
         Quelltext bearbeiten
       </NcButton>

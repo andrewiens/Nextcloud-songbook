@@ -12,6 +12,7 @@ import { openSharedSetlist, openSharedSong, saveSharedSetlist } from '../service
 import { LibraryApiError, openSong, type Library, type Song, type SongContent } from '../services/libraryApi'
 import { createSetlist, deleteSetlist, listSetlists, openSetlist, saveSetlist, type ItemInput, type Setlist, type SetlistSummary } from '../services/setlistApi'
 import { mayLeaveEditor, savingSong, unsavedChanges } from '../state/editor'
+import { useSetlistDrag } from '../composables/useSetlistDrag'
 
 interface DraftItem extends ItemInput { clientKey: number; song: Song | null }
 const props = defineProps<{ library?: Library; publicToken?: string }>()
@@ -29,6 +30,8 @@ const notice = ref('')
 const confirmDelete = ref(false)
 const performing = ref(false)
 const sharing = ref(false)
+const sorting = ref(false)
+const editingKey = ref<number>()
 const picker = ref<InstanceType<typeof SetlistSongPicker>>()
 const pickerPanel = ref<HTMLElement>()
 const activeKey = ref<number>()
@@ -39,7 +42,6 @@ const previewLoading = ref(false)
 const previewError = ref('')
 let sequence = 0
 const itemList = ref<HTMLOListElement>()
-const drag = ref<{ key: number; pointerId: number; startX: number; startY: number; moved: boolean; target?: number }>()
 let request: AbortController | undefined
 let previewRequest: AbortController | undefined
 const inputItems = computed(() => items.value.map(({ id, songId, notes }) => ({ ...(id === undefined ? {} : { id }), songId, notes })))
@@ -48,6 +50,11 @@ const dirty = computed(() => selected.value !== undefined && serialized.value !=
 const editable = computed(() => Boolean(selected.value?.canEdit) && !busy.value && !loading.value)
 const activeIndex = computed(() => items.value.findIndex(item => item.clientKey === activeKey.value))
 const activeItem = computed(() => items.value[activeIndex.value])
+const { drag, startDrag, dragOver, finishDrag, cancelDrag } = useSetlistDrag(
+  () => itemList.value,
+  () => sorting.value && editable.value && items.value.length > 1,
+  (from, to) => move(items.value.findIndex(item => item.clientKey === from), items.value.findIndex(item => item.clientKey === to)),
+)
 watch(dirty, value => { unsavedChanges.value = value; if (value && notice.value === 'Setliste gespeichert.') notice.value = '' }, { flush: 'sync' })
 watch(busy, value => { savingSong.value = value }, { flush: 'sync' })
 
@@ -67,6 +74,7 @@ function startPerformance(): void {
 }
 function accept(setlist: Setlist): void {
   stopPreview()
+  sorting.value = false; editingKey.value = undefined; cancelDrag()
   selected.value = setlist; name.value = setlist.name
   items.value = setlist.items.map(item => ({ id: item.id, songId: item.songId, notes: item.notes, song: item.song, clientKey: ++sequence }))
   baseline.value = serialized.value
@@ -134,40 +142,25 @@ function add(song: Song): void {
   if (!editable.value || items.value.length >= 200) return
   items.value.push({ songId: song.id, notes: '', song, clientKey: ++sequence }); notice.value = 'Lied hinzugefügt. Bitte speichern.'
 }
+function toggleSorting(): void {
+  if (!editable.value || (!sorting.value && items.value.length < 2)) return
+  cancelDrag()
+  sorting.value = !sorting.value
+  if (sorting.value) editingKey.value = undefined
+}
+function toggleItemEditor(key: number): void {
+  if (!editable.value) return
+  editingKey.value = editingKey.value === key ? undefined : key
+}
 function move(from: number, to: number): void {
-  if (!editable.value || from < 0 || to < 0 || from >= items.value.length || to >= items.value.length || from === to) return
+  if (!sorting.value || !editable.value || from < 0 || to < 0 || from >= items.value.length || to >= items.value.length || from === to) return
   const item = items.value.splice(from, 1)[0]!
   items.value.splice(to, 0, item); notice.value = `Eintrag auf Position ${to + 1} verschoben. Bitte speichern.`
-}
-function startDrag(event: PointerEvent, key: number): void {
-  if (!editable.value || event.button !== 0 || event.isPrimary === false) return
-  const handle = event.currentTarget as HTMLButtonElement
-  handle.focus()
-  handle.setPointerCapture(event.pointerId)
-  drag.value = { key, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, moved: false }
-}
-function dragOver(event: PointerEvent): void {
-  const current = drag.value
-  if (!current || current.pointerId !== event.pointerId) return
-  if (Math.hypot(event.clientX - current.startX, event.clientY - current.startY) < 6 && !current.moved) return
-  current.moved = true
-  const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-setlist-key]')
-  current.target = target && itemList.value?.contains(target) ? Number(target.dataset.setlistKey) : undefined
-}
-function finishDrag(event: PointerEvent): void {
-  if (drag.value?.pointerId !== event.pointerId) return
-  dragOver(event)
-  const current = drag.value
-  if (current.moved && current.target !== undefined) {
-    move(items.value.findIndex(item => item.clientKey === current.key), items.value.findIndex(item => item.clientKey === current.target))
-  }
-  drag.value = undefined
-  const handle = event.currentTarget as HTMLButtonElement
-  if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId)
 }
 function remove(index: number): void {
   if (!editable.value) return
   if (items.value[index]?.clientKey === activeKey.value) stopPreview()
+  if (items.value[index]?.clientKey === editingKey.value) editingKey.value = undefined
   items.value.splice(index, 1)
 }
 async function showSong(index: number): Promise<void> {
@@ -367,7 +360,18 @@ onBeforeUnmount(() => { request?.abort(); previewRequest?.abort(); unsavedChange
       </p>
       <div class="songbook-setlist-layout">
         <div>
-          <h3>Liedfolge</h3>
+          <div class="songbook-setlist-heading">
+            <h3>Liedfolge</h3>
+            <NcButton
+              v-if="selected.canEdit"
+              :disabled="!editable || (!sorting && items.length < 2)"
+              :aria-pressed="sorting"
+              aria-controls="setlist-items"
+              @click="toggleSorting"
+            >
+              {{ sorting ? 'Reihenfolge fertig' : 'Reihenfolge bearbeiten' }}
+            </NcButton>
+          </div>
           <p
             v-if="!items.length"
             class="songbook-muted"
@@ -375,12 +379,13 @@ onBeforeUnmount(() => { request?.abort(); previewRequest?.abort(); unsavedChange
             Diese Setliste ist noch leer.
           </p>
           <p
-            v-else-if="selected.canEdit"
+            v-else-if="sorting && selected.canEdit"
             class="songbook-muted"
           >
-            Am Griff ziehen oder mit den Pfeiltasten-Schaltflächen verschieben.
+            Lieder am Griff an die gewünschte Position ziehen. Danach die Setliste speichern.
           </p>
           <ol
+            id="setlist-items"
             ref="itemList"
             class="songbook-setlist-items"
           >
@@ -393,7 +398,7 @@ onBeforeUnmount(() => { request?.abort(); previewRequest?.abort(); unsavedChange
             >
               <div class="songbook-setlist-row">
                 <button
-                  v-if="selected.canEdit"
+                  v-if="sorting && selected.canEdit"
                   class="songbook-drag"
                   :disabled="!editable"
                   :aria-label="`Position ${index + 1} ziehen`"
@@ -401,9 +406,9 @@ onBeforeUnmount(() => { request?.abort(); previewRequest?.abort(); unsavedChange
                   @pointerdown.prevent="startDrag($event, item.clientKey)"
                   @pointermove="dragOver"
                   @pointerup="finishDrag"
-                  @pointercancel="drag = undefined"
-                  @lostpointercapture="drag = undefined"
-                  @keydown.esc.prevent="drag = undefined"
+                  @pointercancel="cancelDrag"
+                  @lostpointercapture="cancelDrag"
+                  @keydown.esc.stop.prevent="cancelDrag"
                 >
                   ⠿
                 </button>
@@ -412,33 +417,35 @@ onBeforeUnmount(() => { request?.abort(); previewRequest?.abort(); unsavedChange
                   :aria-pressed="item.clientKey === activeKey"
                   @click="showSong(index)"
                 >
-                  <span class="songbook-muted">{{ index + 1 }}.</span> {{ item.song?.title || 'Lied nicht verfügbar' }}<small v-if="item.song">{{ [item.song.artist, item.song.key].filter(Boolean).join(' · ') }}</small>
+                  <span class="songbook-setlist-number">{{ index + 1 }}.</span>
+                  <span class="songbook-setlist-song-info">
+                    <strong>{{ item.song?.title || 'Lied nicht verfügbar' }}</strong>
+                    <small v-if="item.song">{{ [item.song.artist, item.song.key].filter(Boolean).join(' · ') }}</small>
+                    <span
+                      v-if="item.notes"
+                      class="songbook-setlist-note-preview"
+                    >{{ item.notes }}</span>
+                  </span>
                 </button>
+                <NcButton
+                  v-if="selected.canEdit && !sorting"
+                  class="songbook-setlist-item-toggle"
+                  variant="tertiary"
+                  :disabled="!editable"
+                  :aria-label="`Position ${index + 1} bearbeiten`"
+                  :aria-expanded="editingKey === item.clientKey"
+                  :aria-controls="`setlist-item-editor-${item.clientKey}`"
+                  title="Notiz bearbeiten oder Eintrag entfernen"
+                  @click="toggleItemEditor(item.clientKey)"
+                >
+                  ⋯
+                </NcButton>
               </div>
-              <template v-if="selected.canEdit">
-                <div class="songbook-setlist-actions">
-                  <button
-                    :disabled="!editable || index === 0"
-                    :aria-label="`Position ${index + 1} nach oben`"
-                    @click="move(index, index - 1)"
-                  >
-                    ↑
-                  </button>
-                  <button
-                    :disabled="!editable || index === items.length - 1"
-                    :aria-label="`Position ${index + 1} nach unten`"
-                    @click="move(index, index + 1)"
-                  >
-                    ↓
-                  </button>
-                  <NcButton
-                    :disabled="!editable"
-                    :aria-label="`Position ${index + 1} entfernen`"
-                    @click="remove(index)"
-                  >
-                    Entfernen
-                  </NcButton>
-                </div>
+              <div
+                v-if="selected.canEdit && editingKey === item.clientKey"
+                :id="`setlist-item-editor-${item.clientKey}`"
+                class="songbook-setlist-item-editor"
+              >
                 <label
                   class="songbook-field"
                   :for="`setlist-note-${item.clientKey}`"
@@ -452,13 +459,14 @@ onBeforeUnmount(() => { request?.abort(); previewRequest?.abort(); unsavedChange
                     placeholder="Zum Beispiel: Capo 2, direkter Übergang"
                   />
                 </label>
-              </template>
-              <p
-                v-else-if="item.notes"
-                class="songbook-setlist-note"
-              >
-                {{ item.notes }}
-              </p>
+                <NcButton
+                  :disabled="!editable"
+                  :aria-label="`Position ${index + 1} entfernen`"
+                  @click="remove(index)"
+                >
+                  Entfernen
+                </NcButton>
+              </div>
             </li>
           </ol>
           <NcButton

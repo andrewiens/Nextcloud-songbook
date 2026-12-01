@@ -14,6 +14,8 @@ const sort = ref<SongSort>('title')
 const songs = ref<Song[]>([])
 const warnings = ref<string[]>([])
 const selected = ref<SongContent>()
+const selectedId = ref<number>()
+const editing = ref(false)
 const creating = ref(false)
 const loading = ref(false)
 const opening = ref(false)
@@ -24,6 +26,7 @@ let listRequest: AbortController | undefined
 let songRequest: AbortController | undefined
 let importRequest: AbortController | undefined
 let debounce: ReturnType<typeof setTimeout> | undefined
+let editRequested = false
 
 function message(cause: unknown): string {
   if (cause instanceof LibraryApiError) {
@@ -34,15 +37,24 @@ function message(cause: unknown): string {
   }
   return t('songbook', 'Die Anfrage ist fehlgeschlagen. Prüfe deine Verbindung und lade erneut.')
 }
-function clearSong(): void { songRequest?.abort(); selected.value = undefined; opening.value = false; creating.value = false }
+function clearSong(): void {
+  songRequest?.abort(); selected.value = undefined; selectedId.value = undefined
+  opening.value = false; creating.value = false; editing.value = false; editRequested = false
+}
 function stopListing(): void {
   if (debounce) { clearTimeout(debounce); debounce = undefined }
   listRequest?.abort()
   loading.value = false
 }
 function createDraft(): void { stopListing(); clearSong(); creating.value = true }
+function editSong(): void { if (selected.value?.canEdit && !importing.value) editing.value = true }
+function closeEditor(): void {
+  editing.value = false; creating.value = false
+  if (!selected.value) void load()
+}
 function savedSong(song: SongContent): void {
   selected.value = song
+  selectedId.value = song.id
   const index = songs.value.findIndex(item => item.id === song.id)
   if (index < 0) songs.value.push(song)
   else songs.value[index] = song
@@ -67,15 +79,27 @@ async function load(): Promise<void> {
     }
   } finally { if (!current.signal.aborted) loading.value = false }
 }
-async function selectSong(id: number): Promise<void> {
+async function selectSong(id: number, edit = false): Promise<void> {
   stopListing()
+  if (selectedId.value === id && (selected.value || opening.value)) {
+    if (edit) {
+      editRequested = true
+      editSong()
+    }
+    return
+  }
   clearSong()
   const current = songRequest = new AbortController()
+  selectedId.value = id
+  editRequested = edit
   opening.value = true
   error.value = ''
   try {
     const song = await openSong(id, current.signal)
-    if (!current.signal.aborted) selected.value = song
+    if (!current.signal.aborted) {
+      selected.value = song
+      if (editRequested) editSong()
+    }
   } catch (cause) {
     if (!current.signal.aborted) {
       error.value = message(cause)
@@ -137,10 +161,11 @@ onBeforeUnmount(() => {
 <template>
   <section class="songbook-library">
     <SongEditor
-      v-if="selected || creating"
+      v-if="editing || creating"
       :song="selected"
       :library-id="library.id"
-      @close="load"
+      initial-editing
+      @close="closeEditor"
       @saved="savedSong"
     />
     <template v-else>
@@ -231,6 +256,9 @@ onBeforeUnmount(() => {
           {{ warning }}
         </li>
       </ul>
+      <p class="songbook-muted songbook-library-hint">
+        Ein Klick zeigt die Vorschau. Doppelklick öffnet den Bearbeitungsmodus, wenn du Änderungsrechte hast.
+      </p>
       <div class="songbook-library-layout">
         <div
           :aria-busy="loading"
@@ -244,36 +272,57 @@ onBeforeUnmount(() => {
           </p>
           <ul
             v-else
-            class="songbook-songs"
+            class="songbook-songs songbook-library-songs"
             :aria-label="t('songbook', 'Lieder')"
           >
             <li
-              v-for="song in songs"
+              v-for="(song, index) in songs"
               :key="song.id"
             >
               <button
                 type="button"
                 class="songbook-song"
                 :disabled="importing"
+                :aria-pressed="selectedId === song.id"
+                :title="song.filename"
                 @click="selectSong(song.id)"
+                @dblclick="selectSong(song.id, true)"
               >
-                <strong>{{ song.title || song.filename }}</strong>
-                <span>{{ song.artist || t('songbook', 'Kein Interpret') }} · {{ song.key || t('songbook', 'Keine Tonart') }}</span>
-                <small>{{ song.filename }}</small>
+                <span class="songbook-library-song-number">{{ index + 1 }}.</span>
+                <span class="songbook-library-song-info">
+                  <strong>{{ song.title || song.filename }}</strong>
+                  <span>{{ song.artist || t('songbook', 'Kein Interpret') }} · {{ song.key || t('songbook', 'Keine Tonart') }}</span>
+                  <small>{{ song.filename }}</small>
+                </span>
               </button>
             </li>
           </ul>
         </div>
         <section
-          v-if="opening"
+          class="songbook-library-preview"
           :aria-busy="opening"
-          :aria-label="t('songbook', 'Lied anzeigen')"
+          :inert="importing ? true : undefined"
+          aria-label="Liedvorschau"
         >
           <p
             v-if="opening"
             role="status"
           >
             {{ t('songbook', 'Lied wird geöffnet …') }}
+          </p>
+          <SongEditor
+            v-else-if="selected"
+            :key="selected.id"
+            :song="selected"
+            :library-id="library.id"
+            preview-only
+            @edit="editSong"
+          />
+          <p
+            v-else
+            class="songbook-muted"
+          >
+            Wähle ein Lied aus der Liste, um das Liedblatt hier anzuzeigen.
           </p>
         </section>
       </div>
