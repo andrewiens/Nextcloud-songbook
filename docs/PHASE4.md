@@ -36,4 +36,4 @@ Grenzen: Namen bis 100 Zeichen, maximal 200 Positionen pro Setliste, Notizen bis
 
 Phase 5 ergänzt einen ablenkungsarmen Auftrittsmodus mit Vollbild und einstellbarer Schriftgröße. Die vorhandene Liednavigation und die unveränderte Akkorddarstellung bilden dafür die Grundlage. Physische iPad-/Android-Tests, weitere Datenbanksysteme und Store-Freigabe bleiben gesonderte Freigabeschritte.
 
-Technische Details: [API](API.md), [Architektur](ARCHITECTURE.md), [Prüfbericht](VALIDATION.md).
+Technische Details: [API](API.md), [Architektur](ARCHITECTURE.md).

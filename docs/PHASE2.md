@@ -40,6 +40,6 @@ docker compose exec -T --user www-data nextcloud php occ config:system:set debug
 docker compose restart nextcloud
 ```
 
-Die Migration legt die beiden Songbook-Tabellen an. Es werden dabei keine Lieddateien erzeugt oder verschoben. Vorhandene `.env`-Dateien nicht durch `.env.example` ersetzen. Die produktive Instanz bei Wolkensicher gehört nicht zu diesem lokalen Upgrade.
+Die Migration legt die beiden Songbook-Tabellen an. Es werden dabei keine Lieddateien erzeugt oder verschoben. Vorhandene `.env`-Dateien nicht durch `.env.example` ersetzen.
 
-Offizielle Grundlagen: [Nextcloud-Dateisystem](https://docs.nextcloud.com/server/stable/developer_manual/basics/storage/filesystem.html), [Datenbankzugriff](https://docs.nextcloud.com/server/stable/developer_manual/basics/storage/database.html), [Migrationen](https://docs.nextcloud.com/server/stable/developer_manual/basics/storage/migrations.html), [ChordPro-Einführung](https://www.chordpro.org/chordpro/chordpro-introduction/). Implementierungsstand: 19.11.2026; [Prüfbericht](VALIDATION_PHASE2.md).
+Offizielle Grundlagen: [Nextcloud-Dateisystem](https://docs.nextcloud.com/server/stable/developer_manual/basics/storage/filesystem.html), [Datenbankzugriff](https://docs.nextcloud.com/server/stable/developer_manual/basics/storage/database.html), [Migrationen](https://docs.nextcloud.com/server/stable/developer_manual/basics/storage/migrations.html), [ChordPro-Einführung](https://www.chordpro.org/chordpro/chordpro-introduction/).

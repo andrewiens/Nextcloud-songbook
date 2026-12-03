@@ -45,4 +45,4 @@ Gespeichert wird nur die Schriftgrößenpräferenz. Es gibt keinen Offline-Modus
 
 Die Ansicht passt Kopfzeile, Navigation und Liedblatt an Desktop-, Tablet- und Smartphone-Breiten an. Lange Liedzeilen brechen zwischen Wörtern um; Akkorde bleiben an ihrem Textanker. Extrem lange einzelne Wörter und Tabulaturen können innerhalb ihrer Zeile horizontal gescrollt werden.
 
-Die durchgeführten Browsergrößen und Messergebnisse stehen in [VALIDATION.md](VALIDATION.md). Eine Prüfung in einem verkleinerten Desktop-Browser ersetzt keine Tests auf echten iPads oder Android-Tablets. Diese Geräteprüfung einschließlich dauerhaftem Browser-Vollbild und die Produktionsfreigabe stehen für Phase 6 noch aus.
+Eine Prüfung in einem verkleinerten Desktop-Browser ersetzt keine Tests auf echten iPads oder Android-Tablets. Diese Geräteprüfung einschließlich dauerhaftem Browser-Vollbild und die Produktionsfreigabe stehen für Phase 6 noch aus.

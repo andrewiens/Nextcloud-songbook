@@ -8,4 +8,4 @@ Die am 13.11.2026 gebündelten Pakete verwenden MIT, ISC, GPL-3.0-or-later, AGPL
 
 Einige Nextcloud-Pakete veröffentlichen in npm keine Lizenzdatei. Bei der exakt angegebenen AGPL- bzw. GPL-Lizenz ergänzt der Build den entsprechenden vollständigen Standardtext aus `LICENSE` bzw. `LICENSES/GPL-3.0.txt`. Letzterer stammt aus dem installierten offiziellen Paket `@nextcloud/axios`. Die vorhandenen Copyright-Kommentare bleiben im Bundle erhalten. Bei einer unbekannten oder fehlenden Lizenz ohne entsprechende Vorlage bricht der Build ab.
 
-Vor einer öffentlichen Veröffentlichung ist die Inventarisierung auf dem finalen Release erneut auszuführen. Aktuelle Sicherheitsbefunde sind separat in [VALIDATION.md](VALIDATION.md) dokumentiert.
+Vor einer öffentlichen Veröffentlichung ist die Inventarisierung auf dem finalen Release erneut auszuführen.

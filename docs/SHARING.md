@@ -20,7 +20,7 @@ Jeder mit einem Bearbeitungslink kann die freigegebene Setliste ändern. Über *
 
 Links zeigen denselben gespeicherten Stand, keine Kopie. Bereits geöffnete Setlistenansichten übernehmen Änderungen mit **Aktuellen Stand laden**. Im Auftrittsmodus werden Reihenfolge und Notizen beim erneuten Start geladen. Bei einem Speicherfehler erscheint außerdem **Aktuellen Stand laden** direkt im Fehlerhinweis der Liedliste. Dabei bleibt die gerade angezeigte Position anhand ihrer Eintrags-ID erhalten; wurde sie entfernt, wird die nächstgelegene verbleibende Position angezeigt. Beim Liedwechsel wird die aktuelle Datei erneut angefragt.
 
-Unter **Setliste teilen → Deine erstellten Links → Widerrufen** beendet der Ersteller den weiteren Zugriff über den jeweiligen Link. Jeder verwaltet seine eigenen Links. Bereits angezeigte oder vom Empfänger kopierte Inhalte lassen sich dadurch nicht zurückholen; es gibt kein Hintergrund-Polling. Beim nächsten Abruf greifen Widerruf, Ablauf und aktuelle Rechte. Löschen der Setliste entfernt auch ihre Freigaben.
+Unter **Setliste teilen → Deine erstellten Links → Widerrufen** beendet der Ersteller den weiteren Zugriff über den jeweiligen Link. Jeder verwaltet seine eigenen Links. Bereits angezeigte oder vom Empfänger kopierte Inhalte lassen sich dadurch nicht zurückholen; es gibt kein Hintergrund-Polling. Beim nächsten Abruf greifen Widerruf, Ablauf und aktuelle Rechte. Löschen der Setliste entfernt auch ihre Freigaben. Beim Löschen eines Benutzerkontos entfernt Songbook die von diesem Konto erstellten Links.
 
 ## Tablet-Zugriff
 
@@ -60,4 +60,4 @@ Die Migration `Version000501Date20261128000000` legt `songbook_setlist_shares` a
 
 Die Umsetzung nutzt Nextclouds [PublicShareController und PublicTemplateResponse](https://docs.nextcloud.com/server/stable/developer_manual/digging_deeper/publicpage.html). Die Middleware validiert Tokens, schützt Schreibanfragen vor CSRF und begrenzt anonyme Anfragen. Songbook prüft zusätzlich die aktuelle Setlistenzuordnung, Dateirechte und Serverrichtlinien. Die Bibliothek wird ausdrücklich aus den Mounts des Linkerstellers aufgelöst; die globale Benutzersitzung wird nicht umgestellt.
 
-Automatische Prüfungen und Browsernachweise stehen in [VALIDATION.md](VALIDATION.md). Physische Tablet-Tests sowie zusätzliche Speicher-/Datenbanksysteme bleiben Teil der Geräte- und Releasefreigabe.
+Physische Tablet-Tests sowie zusätzliche Speicher-/Datenbanksysteme bleiben Teil der Geräte- und Releasefreigabe.

@@ -38,7 +38,7 @@ Beim Öffnen liefert die API eine Inhaltsrevision. Beim Speichern vergleicht der
 
 Speichern verwendet die öffentliche `File::fopen('r+')`-Schnittstelle ohne vorheriges Kürzen. Native Vorab-Schreibhooks werden durchlaufen, danach aktualisiert die öffentliche Updater-API den Dateicache. Bei einem Schreibfehler versucht Songbook, die vorherigen Bytes unter derselben Sperre wiederherzustellen. Das ist keine ausfallsichere Dateisystemtransaktion: dauerhafter Speicherfehler, Prozessabbruch oder Systemausfall können eine Wiederherstellung verhindern.
 
-Die geprüfte Kombination ist Nextcloud 35.0.2 mit lokalem Speicher und Benutzerfreigaben. Zum Schreiben sind aktive Nextcloud-Dateisperrung und ein les-/schreibbarer, positionierbarer und kürzbarer Stream erforderlich. Ungeeignete Speicher werden ohne ungeschützten Ersatzweg abgewiesen. Verschlüsselung, externe Speicher, Gruppenordner-ACLs und zusätzliche Storage-Wrapper brauchen vor Produktiveinsatz eigene Tests. Details: [Architektur](ARCHITECTURE.md), [API](API.md), [Prüfbericht](VALIDATION.md).
+Die geprüfte Kombination ist Nextcloud 35.0.2 mit lokalem Speicher und Benutzerfreigaben. Zum Schreiben sind aktive Nextcloud-Dateisperrung und ein les-/schreibbarer, positionierbarer und kürzbarer Stream erforderlich. Ungeeignete Speicher werden ohne ungeschützten Ersatzweg abgewiesen. Verschlüsselung, externe Speicher, Gruppenordner-ACLs und zusätzliche Storage-Wrapper brauchen vor Produktiveinsatz eigene Tests. Details: [Architektur](ARCHITECTURE.md), [API](API.md).
 
 ## Lokales Upgrade
 

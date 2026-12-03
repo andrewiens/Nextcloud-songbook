@@ -34,6 +34,7 @@ jobs:
           Path('.env').write_text('NEXTCLOUD_ADMIN_USER=songbook-ci\nNEXTCLOUD_ADMIN_PASSWORD=' + secrets.token_urlsafe(36) + '\nSONGBOOK_PORT=8081\n')
           Path('.env').chmod(0o600)
           PY
+      - run: sh scripts/create-local-tls.sh
       - run: docker compose up -d --wait --wait-timeout 240 nextcloud
       - run: docker compose exec -T --user www-data nextcloud php occ app:enable songbook
       - name: Restart web workers after installation and CLI app activation

@@ -24,7 +24,12 @@ services:
       SQLITE_DATABASE: songbook-dev
     volumes:
       - nextcloud_dev:/var/www/html
-      - ./:/var/www/html/custom_apps/songbook:ro
+      - &songbook_appinfo ./appinfo:/var/www/html/custom_apps/songbook/appinfo:ro
+      - &songbook_lib ./lib:/var/www/html/custom_apps/songbook/lib:ro
+      - &songbook_templates ./templates:/var/www/html/custom_apps/songbook/templates:ro
+      - &songbook_img ./img:/var/www/html/custom_apps/songbook/img:ro
+      - &songbook_js ./js:/var/www/html/custom_apps/songbook/js:ro
+      - &songbook_css ./css:/var/www/html/custom_apps/songbook/css:ro
       - ./docker/apache-ssl.conf:/etc/apache2/sites-enabled/songbook-ssl.conf:ro
       - ./.tls:/etc/apache2/songbook-tls:ro
     healthcheck:
@@ -45,7 +50,12 @@ services:
         condition: service_healthy
     volumes:
       - nextcloud_dev:/var/www/html
-      - ./:/var/www/html/custom_apps/songbook:ro
+      - *songbook_appinfo
+      - *songbook_lib
+      - *songbook_templates
+      - *songbook_img
+      - *songbook_js
+      - *songbook_css
     logging:
       driver: json-file
       options:

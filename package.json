@@ -1,6 +1,6 @@
 {
   "name": "songbook",
-  "version": "0.5.4-dev",
+  "version": "0.5.5-rc.1",
   "private": true,
   "description": "Native Nextcloud songbook for a band's shared ChordPro library",
   "license": "AGPL-3.0-or-later",
@@ -28,7 +28,7 @@
     "@eslint/js": "^10.0.1",
     "@types/node": "^24.0.0",
     "@vitejs/plugin-vue": "^6.0.0",
-    "@vue/test-utils": "^2.4.6",
+    "@vue/test-utils": "^2.6.0",
     "eslint": "^10.14.0",
     "eslint-plugin-vue": "^10.5.1",
     "globals": "^16.5.0",
@@ -38,5 +38,14 @@
     "vite": "^7.3.6",
     "vitest": "^4.1.4",
     "vue-tsc": "^3.3.14"
+  },
+  "overrides": {
+    "webdav@5.12.0": {
+      "minimatch": "11.0.10"
+    },
+    "js-beautify@2.0.3": {
+      "glob": "14.0.7",
+      "editorconfig": "4.0.3"
+    }
   }
 }

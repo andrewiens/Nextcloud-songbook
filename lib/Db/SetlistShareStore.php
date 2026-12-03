@@ -28,6 +28,13 @@ class SetlistShareStore {
 		$q->executeStatement();
 		return ['id' => (int)$this->db->lastInsertId('songbook_setlist_shares')] + $values;
 	}
+	public function deleteByCreator(string $uid): void {
+		$q = $this->db->getQueryBuilder();
+		$q->delete('songbook_setlist_shares')
+			->where($q->expr()->eq('created_by', $q->createNamedParameter($uid)))
+			->executeStatement();
+	}
+
 	public function delete(int $id, int $setlistId, string $uid): void {
 		$q = $this->db->getQueryBuilder();
 		$q->delete('songbook_setlist_shares')->where($q->expr()->eq('id', $q->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
