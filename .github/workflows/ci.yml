@@ -35,7 +35,8 @@ jobs:
           Path('.env').chmod(0o600)
           PY
       - run: sh scripts/create-local-tls.sh
-      - run: docker compose up -d --wait --wait-timeout 240 nextcloud
+      - id: start_nextcloud
+        run: docker compose up -d --wait --wait-timeout 240 nextcloud
       - run: docker compose exec -T --user www-data nextcloud php occ app:enable songbook
       - name: Restart web workers after installation and CLI app activation
         run: |
@@ -46,7 +47,7 @@ jobs:
       - run: python3 tests/integration/test_setlists.py
       - run: python3 tests/integration/test_shares.py
       - name: Stop disposable instance
-        if: always()
+        if: always() && steps.start_nextcloud.outcome != 'skipped'
         run: docker compose down
 
   php:
